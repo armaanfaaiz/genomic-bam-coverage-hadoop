@@ -1,5 +1,5 @@
 Scenario,Makespan (s),Speedup,Runtime Reduction (%),Straggler Duration (s),Straggler Reduction (%),Cluster Utilization (%),Duration CV,Total Partitions
-1. Baseline (Static + FIFO),51.573,1.0,0.0,50.497,0.0,89.01,1.0606,50
-2. Static + HLPT,45.602,1.13,11.58,39.679,21.42,97.98,0.9297,50
-3. Adaptive + FIFO,45.922,1.12,10.96,44.845,11.19,98.09,0.5576,89
-4. Proposed (Adaptive + HLPT),45.267,1.14,12.23,41.002,18.8,98.82,0.5647,89
+1. Baseline (Static + FIFO),51.455,1.0,0.0,50.379,0.0,88.98,1.0616,50
+2. Static + HLPT,45.472,1.13,11.63,39.511,21.57,98.13,0.9309,50
+3. Adaptive + FIFO,45.732,1.13,11.12,44.657,11.36,98.18,0.5586,89
+4. Proposed (Adaptive + HLPT),45.244,1.14,12.07,41.054,18.51,98.69,0.5632,89

@@ -9,6 +9,8 @@ import joblib
 import numpy as np
 import pandas as pd
 from typing import Dict, List, Optional, Tuple
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestRegressor, HistGradientBoostingRegressor
 from sklearn.model_selection import KFold, cross_val_score, train_test_split
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
@@ -19,9 +21,11 @@ class WorkloadPredictor:
                  model_type: str = "random_forest",
                  n_estimators: int = 100,
                  max_depth: Optional[int] = 12,
-                 random_state: int = 42):
+                 random_state: int = 42,
+                 use_scaler: bool = True):
         self.model_type = model_type.lower()
         self.random_state = random_state
+        self.use_scaler = use_scaler
         self.feature_columns: List[str] = [
             "sampled_read_count",
             "read_density",
@@ -34,20 +38,28 @@ class WorkloadPredictor:
         ]
         
         if self.model_type == "random_forest":
-            self.model = RandomForestRegressor(
+            regressor = RandomForestRegressor(
                 n_estimators=n_estimators,
                 max_depth=max_depth,
                 random_state=random_state,
                 n_jobs=-1
             )
         elif self.model_type in ("gradient_boosting", "catboost_equivalent"):
-            self.model = HistGradientBoostingRegressor(
+            regressor = HistGradientBoostingRegressor(
                 max_iter=n_estimators,
                 max_depth=max_depth,
                 random_state=random_state
             )
         else:
             raise ValueError(f"Unknown model_type: {model_type}")
+
+        if self.use_scaler:
+            self.model = Pipeline([
+                ("scaler", StandardScaler()),
+                ("regressor", regressor)
+            ])
+        else:
+            self.model = regressor
             
         self.is_trained = False
         self.evaluation_metrics: Dict[str, float] = {}
@@ -89,8 +101,9 @@ class WorkloadPredictor:
         }
 
         # Calculate feature importances if available
-        if hasattr(self.model, "feature_importances_"):
-            importances = self.model.feature_importances_
+        underlying_model = self.model.named_steps["regressor"] if isinstance(self.model, Pipeline) else self.model
+        if hasattr(underlying_model, "feature_importances_"):
+            importances = underlying_model.feature_importances_
             self.feature_importances_ = {
                 feat: float(round(imp, 4))
                 for feat, imp in zip(self.feature_columns, importances)

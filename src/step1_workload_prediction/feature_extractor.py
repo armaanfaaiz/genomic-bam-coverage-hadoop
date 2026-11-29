@@ -15,13 +15,33 @@ from typing import Dict, List, Optional, Tuple
 
 
 class GenomicFeatureExtractor:
-    def __init__(self, sampling_fraction: float = 0.05, seed: int = 42):
+    def __init__(self,
+                 sampling_fraction: float = 0.05,
+                 seed: int = 42,
+                 flag_mask: int = 3844,
+                 min_mapq: int = 10,
+                 winsorize_outliers: bool = True,
+                 outlier_percentile: float = 0.995):
         """
         :param sampling_fraction: Fraction of reads / region sampled for ultrafast feature extraction (e.g., 0.05 = 5%)
         :param seed: Random seed for reproducibility
+        :param flag_mask: Bitmask to filter out technical noise reads (0xF04 = 3844: unmapped, secondary, qc-fail, duplicate, supplementary)
+        :param min_mapq: Minimum mapping quality threshold to eliminate ambiguous placement noise
+        :param winsorize_outliers: Whether to cap extreme repeat spikes (e.g. centromeric collapse)
+        :param outlier_percentile: Percentile threshold for winsorization
         """
         self.sampling_fraction = sampling_fraction
         self.seed = seed
+        self.flag_mask = flag_mask
+        self.min_mapq = min_mapq
+        self.winsorize_outliers = winsorize_outliers
+        self.outlier_percentile = outlier_percentile
+        self.noise_stats = {
+            "total_inspected": 0,
+            "flag_filtered": 0,
+            "mapq_filtered": 0,
+            "passed": 0
+        }
         random.seed(seed)
         np.random.seed(seed)
 
@@ -149,6 +169,23 @@ class GenomicFeatureExtractor:
                 if len(parts) < 11:
                     continue
                 
+                self.noise_stats["total_inspected"] += 1
+                try:
+                    flag = int(parts[1])
+                    mapq = int(parts[4])
+                except ValueError:
+                    continue
+
+                # Layer 1 Noise Filter: Discard unmapped, duplicates, secondary, supplementary, QC-fails
+                if self.flag_mask and (flag & self.flag_mask) != 0:
+                    self.noise_stats["flag_filtered"] += 1
+                    continue
+                # Low mapping quality ambiguity filter
+                if mapq < self.min_mapq:
+                    self.noise_stats["mapq_filtered"] += 1
+                    continue
+
+                self.noise_stats["passed"] += 1
                 r_chrom = parts[2]
                 r_pos = int(parts[3])
                 
@@ -159,7 +196,7 @@ class GenomicFeatureExtractor:
                     if r_chrom == chrom and start <= r_pos < end:
                         read_info = {
                             "pos": r_pos,
-                            "mapq": int(parts[4]),
+                            "mapq": mapq,
                             "cigar": parts[5],
                             "seq": parts[9]
                         }
@@ -174,4 +211,13 @@ class GenomicFeatureExtractor:
             feats["end"] = end
             feature_rows.append(feats)
 
-        return pd.DataFrame(feature_rows)
+        df = pd.DataFrame(feature_rows)
+
+        # Layer 3 Noise Filter: Winsorize extreme outlier repeat spikes
+        if self.winsorize_outliers and len(df) > 10:
+            for col in ["sampled_read_count", "read_density", "estimated_mean_depth"]:
+                if col in df.columns:
+                    upper_cap = float(df[col].quantile(self.outlier_percentile))
+                    df[col] = np.minimum(df[col], upper_cap)
+
+        return df

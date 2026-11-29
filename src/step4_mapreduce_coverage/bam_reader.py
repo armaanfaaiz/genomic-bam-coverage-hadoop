@@ -130,7 +130,10 @@ class RealBAMParser:
             self.ref_names.append(r_name)
             self.ref_lengths.append(l_ref)
 
-    def iter_alignments(self, max_reads: int = None) -> Generator[Dict[str, Any], None, None]:
+    def iter_alignments(self,
+                        max_reads: int = None,
+                        flag_mask: int = 3844,
+                        min_mapq: int = 0) -> Generator[Dict[str, Any], None, None]:
         bgzf = BGZFStreamReader(self.bam_path)
         block_gen = bgzf.read_blocks()
         buf = bytearray()
@@ -190,8 +193,8 @@ class RealBAMParser:
                 "<iiBBHHHIiii", record_bytes[:32]
             )
 
-            # Skip unmapped reads
-            if ref_id < 0 or pos < 0 or (flag & 4) != 0:
+            # Noise filter: Skip unmapped, secondary, qc-fail, duplicate, supplementary reads or low MAPQ
+            if ref_id < 0 or pos < 0 or (flag_mask and (flag & flag_mask) != 0) or mapq < min_mapq:
                 continue
 
             r_chrom = self.ref_names[ref_id] if ref_id < len(self.ref_names) else f"ref_{ref_id}"

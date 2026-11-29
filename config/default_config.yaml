@@ -10,6 +10,12 @@ genomics:
   sampling_fraction: 0.05            # 5% sampling for fast feature extraction
   mean_read_length: 150
   depth_mean: 30.0
+  noise_filtering:
+    enabled: true
+    flag_mask: 3844                  # 0xF04: unmapped(4) + secondary(256) + qc_fail(512) + duplicate(1024) + supp(2048)
+    min_mapq: 10                     # Filter mapping quality < 10
+    winsorize_outliers: true         # Cap extreme 99.5th repeat spikes
+    outlier_percentile: 0.995
   skew_hotspots:
     - [800000, 1400000, 5.0]        # [start, end, multiplier for coverage skew]
     - [2500000, 3100000, 4.0]
@@ -17,6 +23,7 @@ genomics:
 
 workload_prediction:
   model_type: "random_forest"       # options: "random_forest", "gradient_boosting"
+  use_standard_scaler: true         # StandardScaler pipeline normalization
   rf_n_estimators: 100
   rf_max_depth: 12
   random_state: 42
