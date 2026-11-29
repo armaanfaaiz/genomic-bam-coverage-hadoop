@@ -10,16 +10,20 @@ flowchart TD
         LOGS["Historical Hadoop Execution Logs"]
     end
 
-    subgraph Step1 ["Stage 1: Workload Prediction (LPA Inspired)"]
+    subgraph Step1 ["Stage 1: Workload Prediction (Noise Filtered & Scaled)"]
         SAMP["Fast Sampling Module (5% Stride/Reservoir)"]
+        NOISE_FILTER["3-Layer Quality & Noise Filter<br/>(FLAG 0xF04 Filter, MAPQ >= 10, Outlier Winsorization)"]
         FEAT["Genomic Feature Extractor<br/>(Read Count, Density, Depth, CIGAR, Indels, MAPQ, GC)"]
-        ML_MODEL["Trained Workload Predictor<br/>(Random Forest / CatBoost Regression)"]
+        SCALER["StandardScaler Pipeline Normalization<br/>(Standardized Zero-Mean, Unit-Variance)"]
+        ML_MODEL["Trained Workload Predictor<br/>(Random Forest Regressor R² = 0.9770)"]
         PRED_TIME["Predicted Processing Times {T_k}"]
         
         BAM --> SAMP
         REG --> SAMP
-        SAMP --> FEAT
-        FEAT --> ML_MODEL
+        SAMP --> NOISE_FILTER
+        NOISE_FILTER --> FEAT
+        FEAT --> SCALER
+        SCALER --> ML_MODEL
         ML_MODEL --> PRED_TIME
     end
 
