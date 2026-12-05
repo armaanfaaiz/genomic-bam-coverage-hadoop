@@ -77,29 +77,84 @@ def run_training_pipeline(sam_path: str = "data/synthetic_alignments.sam",
     # 2. Add ground-truth profiled execution times
     df_dataset = simulate_ground_truth_runtime(df_features)
 
-    # 3. Train and compare models: Random Forest vs Gradient Boosting
-    print("\n[*] Evaluating ML models for workload prediction:")
+    # 3. Train and compare models: Linear Ridge vs Random Forest vs Gradient Boosting
+    print("\n[*] Evaluating ML models for workload prediction (5-fold CV):")
     
-    rf_predictor = WorkloadPredictor(
-        model_type="random_forest",
-        n_estimators=config["workload_prediction"].get("rf_n_estimators", 100),
-        max_depth=config["workload_prediction"].get("rf_max_depth", 12)
-    )
-    rf_metrics = rf_predictor.train(df_dataset)
-    print(f"  [Random Forest Regressor] -> MAE: {rf_metrics['MAE']:.2f} ms | RMSE: {rf_metrics['RMSE']:.2f} ms | R²: {rf_metrics['R2']:.4f}")
+    n_est = config["workload_prediction"].get("rf_n_estimators", 100)
+    m_depth = config["workload_prediction"].get("rf_max_depth", 12)
 
-    gb_predictor = WorkloadPredictor(
-        model_type="gradient_boosting",
-        n_estimators=config["workload_prediction"].get("rf_n_estimators", 100),
-        max_depth=config["workload_prediction"].get("rf_max_depth", 12)
-    )
-    gb_metrics = gb_predictor.train(df_dataset)
-    print(f"  [Gradient Boosting / CatBoost style] -> MAE: {gb_metrics['MAE']:.2f} ms | RMSE: {gb_metrics['RMSE']:.2f} ms | R²: {gb_metrics['R2']:.4f}")
+    candidates = [
+        ("Ridge Regression (Linear Baseline)", WorkloadPredictor(model_type="linear_ridge")),
+        ("Random Forest Regressor", WorkloadPredictor(model_type="random_forest", n_estimators=n_est, max_depth=m_depth)),
+        ("HistGradientBoosting (CatBoost-style)", WorkloadPredictor(model_type="gradient_boosting", n_estimators=n_est, max_depth=m_depth)),
+    ]
 
-    # Select best model based on R2 / RMSE
-    best_predictor = rf_predictor if rf_metrics["R2"] >= gb_metrics["R2"] else gb_predictor
-    best_name = "Random Forest" if best_predictor == rf_predictor else "Gradient Boosting"
-    print(f"\n[+] Selected Best Model: {best_name}")
+    model_rows = []
+    best_predictor = None
+    best_name = ""
+    best_cv_rmse = float("inf")
+
+    for label, cand in candidates:
+        m = cand.train(df_dataset)
+        print(f"  [{label:38s}] -> R²: {m['R2']:.4f} | CV-R²: {m['CV_R2']:.4f} | MAE: {m['MAE']:.2f} ms | CV-RMSE: {m['CV_RMSE']:.2f} ms | MAPE: {m['MAPE']:.2f}%")
+        model_rows.append({
+            "Model": label,
+            "Model_Key": cand.model_type,
+            "R2": m["R2"],
+            "CV_R2": m["CV_R2"],
+            "MAE_ms": m["MAE"],
+            "RMSE_ms": m["RMSE"],
+            "CV_RMSE_ms": m["CV_RMSE"],
+            "MAPE_pct": m["MAPE"],
+            "Inference_ms": m["Inference_ms"]
+        })
+        if m["CV_RMSE"] < best_cv_rmse:
+            best_cv_rmse = m["CV_RMSE"]
+            best_predictor = cand
+            best_name = label
+
+    os.makedirs("results", exist_ok=True)
+    pd.DataFrame(model_rows).to_csv("results/ml_model_comparison.csv", index=False)
+    print(f"\n[+] Selected Best Model (lowest 5-fold CV-RMSE): {best_name}")
+
+    # 4. Sampling Fraction Sensitivity Analysis (1%, 2%, 5%, 10%)
+    print("\n[*] Running Sampling Fraction Sensitivity Analysis (1%, 2%, 5%, 10%):")
+    # Load reads once into memory so sensitivity timings reflect pure sampling + feature extraction
+    reads_cache = []
+    with open(sam_path, "r") as f:
+        for line in f:
+            if line.startswith("@"):
+                continue
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) >= 11:
+                reads_cache.append({
+                    "chrom": parts[2],
+                    "pos": int(parts[3]),
+                    "mapq": int(parts[4]),
+                    "cigar": parts[5],
+                    "seq": parts[9]
+                })
+
+    sensitivity_rows = []
+    for alpha in [0.01, 0.02, 0.05, 0.10]:
+        t_s = time.perf_counter()
+        ext_a = GenomicFeatureExtractor(sampling_fraction=alpha, seed=42)
+        df_a = ext_a.extract_from_reads_list(reads_cache, intervals)
+        ext_ms = (time.perf_counter() - t_s) * 1000.0
+        df_a["execution_time_ms"] = df_dataset["execution_time_ms"].values
+        pred_a = WorkloadPredictor(model_type="random_forest", n_estimators=n_est, max_depth=m_depth)
+        m_a = pred_a.train(df_a)
+        sensitivity_rows.append({
+            "sampling_pct": int(alpha * 100),
+            "extraction_time_ms": round(ext_ms, 2),
+            "R2": m_a["R2"],
+            "CV_R2": m_a["CV_R2"],
+            "MAE_ms": m_a["MAE"],
+            "RMSE_ms": m_a["RMSE"],
+            "MAPE_pct": m_a["MAPE"]
+        })
+        print(f"  [alpha = {int(alpha*100):2d}%] -> Extract: {ext_ms:7.1f} ms | R²: {m_a['R2']:.4f} | CV-R²: {m_a['CV_R2']:.4f} | MAE: {m_a['MAE']:.2f} ms")
+    pd.DataFrame(sensitivity_rows).to_csv("results/sampling_sensitivity.csv", index=False)
 
     print("\n[*] Feature Importance Analysis:")
     for feat, imp in sorted(best_predictor.feature_importances_.items(), key=lambda x: x[1], reverse=True):
@@ -113,7 +168,6 @@ def run_training_pipeline(sam_path: str = "data/synthetic_alignments.sam",
     # Save extracted dataset with predictions
     df_dataset["predicted_workload_ms"] = best_predictor.predict(df_dataset)
     results_dataset_path = "results/workload_predictions.csv"
-    os.makedirs("results", exist_ok=True)
     df_dataset.to_csv(results_dataset_path, index=False)
     print(f"[+] Saved workload predictions dataset to {results_dataset_path}")
 

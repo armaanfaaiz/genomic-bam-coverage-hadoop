@@ -14,6 +14,8 @@ from typing import Dict, List, Optional, Tuple
 
 
 class ExactCoverageEngine:
+    CIGAR_PATTERN = re.compile(r'(\d+)([MIDNSHP=X])')
+
     def __init__(self, min_mapq: int = 0, exclude_flags: int = 3844):
         """
         :param min_mapq: Minimum mapping quality threshold to include read
@@ -22,8 +24,8 @@ class ExactCoverageEngine:
         self.min_mapq = min_mapq
         self.exclude_flags = exclude_flags
 
-    @staticmethod
-    def get_aligned_blocks(pos: int, cigar: str) -> List[Tuple[int, int]]:
+    @classmethod
+    def get_aligned_blocks(cls, pos: int, cigar: str) -> List[Tuple[int, int]]:
         """
         Interprets CIGAR operations to identify contiguous reference-aligned segments.
         Fast-paths common single-match CIGAR strings (e.g. '150M') without regex.
@@ -33,9 +35,8 @@ class ExactCoverageEngine:
 
         blocks = []
         curr_pos = pos
-        pattern = re.compile(r'(\d+)([MIDNSHP=X])')
-        
-        for length_str, op in pattern.findall(cigar):
+
+        for length_str, op in cls.CIGAR_PATTERN.findall(cigar):
             length = int(length_str)
             if op in ('M', '=', 'X'):
                 blocks.append((curr_pos, curr_pos + length))
@@ -44,10 +45,10 @@ class ExactCoverageEngine:
                 curr_pos += length
             elif op in ('I', 'S', 'H', 'P'):
                 pass
-                
+
         if not blocks:
             blocks.append((pos, pos + 150))
-            
+
         return blocks
 
     def compute_exact_interval_coverage(self,
@@ -121,23 +122,21 @@ class ExactCoverageEngine:
     @staticmethod
     def compress_to_bedgraph(depth_array: np.ndarray, interval_start: int) -> List[Tuple[int, int, int]]:
         """
-        Run-length encodes base-level depths into contiguous BedGraph intervals: (start, end, depth).
+        Vectorized run-length encoding of base-level depths into contiguous BedGraph intervals: (start, end, depth).
         """
-        if len(depth_array) == 0:
+        n = len(depth_array)
+        if n == 0:
             return []
 
-        entries = []
-        curr_val = depth_array[0]
-        run_start = 0
+        change_idx = np.flatnonzero(depth_array[1:] != depth_array[:-1]) + 1
+        starts = np.concatenate(([0], change_idx))
+        ends = np.concatenate((change_idx, [n]))
+        vals = depth_array[starts]
 
-        for i in range(1, len(depth_array)):
-            if depth_array[i] != curr_val:
-                entries.append((interval_start + run_start, interval_start + i, int(curr_val)))
-                curr_val = depth_array[i]
-                run_start = i
-
-        entries.append((interval_start + run_start, interval_start + len(depth_array), int(curr_val)))
-        return entries
+        return [
+            (interval_start + int(s), interval_start + int(e), int(v))
+            for s, e, v in zip(starts, ends, vals)
+        ]
 
     @staticmethod
     def verify_correctness(ref_depths: np.ndarray, test_depths: np.ndarray) -> bool:

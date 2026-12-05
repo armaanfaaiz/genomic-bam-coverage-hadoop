@@ -1,0 +1,4 @@
+Model,Model_Key,R2,CV_R2,MAE_ms,RMSE_ms,CV_RMSE_ms,MAPE_pct,Inference_ms
+Ridge Regression (Linear Baseline),linear_ridge,0.9851,0.9932,223.3251,343.953,223.6941,4.58,4.927
+Random Forest Regressor,random_forest,0.9785,0.9907,278.338,412.8726,261.6072,6.07,38.978
+HistGradientBoosting (CatBoost-style),gradient_boosting,0.4801,0.6562,1537.6727,2031.5876,1632.8317,72.72,7.62

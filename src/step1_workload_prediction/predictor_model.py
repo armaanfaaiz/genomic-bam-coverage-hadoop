@@ -5,11 +5,16 @@ to predict expected execution time of genomic regions during coverage computatio
 """
 
 import os
+import time
 import joblib
 import numpy as np
 import pandas as pd
 from typing import Dict, List, Optional, Tuple
 from sklearn.ensemble import RandomForestRegressor, HistGradientBoostingRegressor
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.inspection import permutation_importance
 from sklearn.model_selection import KFold, cross_val_score, train_test_split
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
@@ -46,6 +51,8 @@ class WorkloadPredictor:
                 max_depth=max_depth,
                 random_state=random_state
             )
+        elif self.model_type in ("linear_ridge", "ridge", "linear"):
+            self.model = make_pipeline(StandardScaler(), Ridge(alpha=1.0))
         else:
             raise ValueError(f"Unknown model_type: {model_type}")
             
@@ -58,7 +65,7 @@ class WorkloadPredictor:
               target_col: str = "execution_time_ms",
               test_size: float = 0.2) -> Dict[str, float]:
         """
-        Trains the workload regression model and records performance metrics.
+        Trains the workload regression model and records comprehensive validation metrics.
         """
         X = df[self.feature_columns].copy()
         y = df[target_col].values
@@ -70,25 +77,33 @@ class WorkloadPredictor:
         self.model.fit(X_train, y_train)
         self.is_trained = True
 
+        t0 = time.perf_counter()
         y_pred = self.model.predict(X_test)
+        infer_ms = (time.perf_counter() - t0) * 1000.0
         
         mae = float(mean_absolute_error(y_test, y_pred))
         rmse = float(np.sqrt(mean_squared_error(y_test, y_pred)))
         r2 = float(r2_score(y_test, y_pred))
+        mape = float(np.mean(np.abs((y_test - y_pred) / np.maximum(1.0, y_test))) * 100.0)
 
-        # 5-fold cross-validation RMSE
+        # 5-fold cross-validation RMSE & R2
         cv = KFold(n_splits=min(5, len(df)), shuffle=True, random_state=self.random_state)
-        cv_scores = cross_val_score(self.model, X, y, cv=cv, scoring="neg_root_mean_squared_error")
-        cv_rmse = float(-cv_scores.mean())
+        cv_rmse_scores = cross_val_score(self.model, X, y, cv=cv, scoring="neg_root_mean_squared_error")
+        cv_r2_scores = cross_val_score(self.model, X, y, cv=cv, scoring="r2")
+        cv_rmse = float(-cv_rmse_scores.mean())
+        cv_r2 = float(cv_r2_scores.mean())
 
         self.evaluation_metrics = {
             "MAE": round(mae, 4),
             "RMSE": round(rmse, 4),
+            "MAPE": round(mape, 2),
             "R2": round(r2, 4),
-            "CV_RMSE": round(cv_rmse, 4)
+            "CV_RMSE": round(cv_rmse, 4),
+            "CV_R2": round(cv_r2, 4),
+            "Inference_ms": round(infer_ms, 3)
         }
 
-        # Calculate feature importances if available
+        # Calculate feature importances (native or permutation-based)
         if hasattr(self.model, "feature_importances_"):
             importances = self.model.feature_importances_
             self.feature_importances_ = {
@@ -96,7 +111,19 @@ class WorkloadPredictor:
                 for feat, imp in zip(self.feature_columns, importances)
             }
         else:
-            self.feature_importances_ = {feat: 1.0 / len(self.feature_columns) for feat in self.feature_columns}
+            perm = permutation_importance(
+                self.model, X_test, y_test, n_repeats=10, random_state=self.random_state
+            )
+            raw_imp = np.maximum(0.0, perm.importances_mean)
+            total_imp = float(np.sum(raw_imp))
+            if total_imp > 0:
+                norm_imp = raw_imp / total_imp
+            else:
+                norm_imp = np.full(len(self.feature_columns), 1.0 / len(self.feature_columns))
+            self.feature_importances_ = {
+                feat: float(round(imp, 4))
+                for feat, imp in zip(self.feature_columns, norm_imp)
+            }
 
         return self.evaluation_metrics
 

@@ -25,12 +25,34 @@ class MetricsCalculator:
         Calculates comprehensive performance metrics for a single scheduling/partitioning scenario.
         """
         finish_times = df_tasks["actual_finish_ms"].values
-        start_times = df_tasks["actual_start_ms"].values
         durations = df_tasks["actual_duration_ms"].values
 
-        makespan = float(np.max(finish_times)) + overhead_ms
-        earliest_finish = float(np.min(finish_times))
-        straggler_duration = float(makespan - earliest_finish)
+        # Per-worker completion times (Lambda_i) across all cluster workers
+        worker_finish_map = {w: 0.0 for w in worker_profiles}
+        grouped_max = df_tasks.groupby("assigned_worker")["actual_finish_ms"].max().to_dict()
+        for w, f_time in grouped_max.items():
+            worker_finish_map[w] = float(f_time)
+
+        worker_finishes = np.array(list(worker_finish_map.values()), dtype=float)
+        compute_makespan = float(np.max(worker_finishes)) if len(worker_finishes) > 0 else 0.0
+        makespan = compute_makespan + overhead_ms
+
+        # True Straggler Latency per Research Proposal Eq. (Section 5): max_i(Lambda_i) - min_i(Lambda_i)
+        earliest_worker_finish = float(np.min(worker_finishes)) if len(worker_finishes) > 0 else 0.0
+        straggler_duration = float(compute_makespan - earliest_worker_finish)
+
+        # Jain's Fairness Index across workers: (sum(L_i))^2 / (M * sum(L_i^2))
+        num_workers = len(worker_profiles)
+        sum_w = float(np.sum(worker_finishes))
+        sum_w_sq = float(np.sum(worker_finishes ** 2))
+        jains_fairness = (sum_w ** 2) / (num_workers * sum_w_sq) if (num_workers > 0 and sum_w_sq > 0) else 1.0
+
+        # Load Imbalance Factor (LIF): max_i(Lambda_i) / mean(Lambda_i)
+        mean_worker_finish = float(np.mean(worker_finishes)) if len(worker_finishes) > 0 else 1.0
+        load_imbalance_factor = compute_makespan / mean_worker_finish if mean_worker_finish > 0 else 1.0
+
+        # Total cluster idle waste (sum of idle gaps across all workers waiting for straggler)
+        total_idle_ms = float(np.sum(compute_makespan - worker_finishes))
 
         dur_mean = float(np.mean(durations))
         dur_std = float(np.std(durations))
@@ -41,21 +63,24 @@ class MetricsCalculator:
         straggler_ratio = (float(np.max(durations)) / dur_median) if dur_median > 0 else 1.0
 
         # Cluster resource utilization
-        num_workers = len(worker_profiles)
         total_cluster_time = makespan * num_workers
         total_active_compute = float(np.sum(durations))
         utilization_pct = (total_active_compute / total_cluster_time * 100.0) if total_cluster_time > 0 else 0.0
 
         # Per-worker load summary
-        worker_loads = df_tasks.groupby("assigned_worker")["actual_duration_ms"].sum().to_dict()
-        worker_tasks = df_tasks.groupby("assigned_worker")["partition_id"].count().to_dict()
+        worker_loads = {w: round(worker_finish_map[w], 2) for w in worker_profiles}
+        worker_tasks = {w: int((df_tasks["assigned_worker"] == w).sum()) for w in worker_profiles}
 
         return {
             "scenario": scenario_name,
             "makespan_ms": round(makespan, 2),
             "makespan_sec": round(makespan / 1000.0, 3),
+            "compute_makespan_sec": round(compute_makespan / 1000.0, 3),
             "straggler_duration_ms": round(straggler_duration, 2),
             "straggler_ratio": round(straggler_ratio, 2),
+            "jains_fairness_index": round(jains_fairness, 4),
+            "load_imbalance_factor": round(load_imbalance_factor, 4),
+            "total_idle_waste_sec": round(total_idle_ms / 1000.0, 3),
             "duration_std_ms": round(dur_std, 2),
             "duration_cv": round(dur_cv, 4),
             "cluster_utilization_pct": round(utilization_pct, 2),
@@ -88,10 +113,14 @@ class MetricsCalculator:
                 "Makespan (s)": res["makespan_sec"],
                 "Speedup": round(speedup, 2),
                 "Runtime Reduction (%)": round(runtime_reduction_pct, 2),
-                "Straggler Duration (s)": round(straggler / 1000.0, 3),
+                "Straggler Latency (s)": round(straggler / 1000.0, 3),
                 "Straggler Reduction (%)": round(straggler_reduction_pct, 2),
                 "Cluster Utilization (%)": res["cluster_utilization_pct"],
+                "Jain's Fairness": res.get("jains_fairness_index", 1.0),
+                "Load Imbalance (LIF)": res.get("load_imbalance_factor", 1.0),
+                "Idle Waste (s)": res.get("total_idle_waste_sec", 0.0),
                 "Duration CV": res["duration_cv"],
+                "Overhead (ms)": res["overhead_ms"],
                 "Total Partitions": res["total_tasks"]
             }
             comparison_rows.append(row)

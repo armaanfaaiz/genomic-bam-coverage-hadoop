@@ -7,6 +7,7 @@ including read count, read density, estimated depth, CIGAR operation complexity,
 indel frequencies, mapping quality, and GC bias.
 """
 
+import bisect
 import re
 import random
 import numpy as np
@@ -15,6 +16,8 @@ from typing import Dict, List, Optional, Tuple
 
 
 class GenomicFeatureExtractor:
+    CIGAR_PATTERN = re.compile(r'(\d+)([MIDNSHP=X])')
+
     def __init__(self, sampling_fraction: float = 0.05, seed: int = 42):
         """
         :param sampling_fraction: Fraction of reads / region sampled for ultrafast feature extraction (e.g., 0.05 = 5%)
@@ -22,20 +25,23 @@ class GenomicFeatureExtractor:
         """
         self.sampling_fraction = sampling_fraction
         self.seed = seed
-        random.seed(seed)
+        self._rng = random.Random(seed)
         np.random.seed(seed)
 
     def parse_cigar(self, cigar: str) -> Tuple[int, int, int, int]:
         """
         Parses a CIGAR string and returns (matches, insertions, deletions, clippings).
+        Fast-paths pure match CIGAR strings (e.g., '150M') without regex overhead.
         """
+        if cigar.endswith("M") and cigar[:-1].isdigit():
+            return int(cigar[:-1]), 0, 0, 0
+
         matches = 0
         insertions = 0
         deletions = 0
         clippings = 0
 
-        pattern = re.compile(r'(\d+)([MIDNSHP=X])')
-        for length, op in pattern.findall(cigar):
+        for length, op in self.CIGAR_PATTERN.findall(cigar):
             length = int(length)
             if op in ('M', '=', 'X'):
                 matches += length
@@ -74,7 +80,7 @@ class GenomicFeatureExtractor:
         # Sampling step: ultrafast approximation without full processing
         sample_size = max(10, int(total_in_region * self.sampling_fraction))
         sample_size = min(sample_size, total_in_region)
-        sampled_reads = random.sample(reads, sample_size)
+        sampled_reads = self._rng.sample(reads, sample_size)
 
         total_read_bp = 0
         total_mapq = 0
@@ -132,38 +138,82 @@ class GenomicFeatureExtractor:
                               intervals: List[Tuple[str, int, int]]) -> pd.DataFrame:
         """
         Parses SAM alignment file and extracts features for each interval in the list.
+        Uses per-chromosome sorted start arrays so multi-chromosome bisect lookups are exact.
         """
-        # Bucket reads into intervals
         interval_reads: Dict[int, List[Dict]] = {i: [] for i in range(len(intervals))}
-        
-        # Build interval lookup for fast mapping
-        import bisect
-        sorted_intervals = sorted(enumerate(intervals), key=lambda x: (x[1][0], x[1][1]))
-        starts = [item[1][1] for item in sorted_intervals]
-        
+
+        # Build per-chromosome interval lookup for O(log M) multi-chromosome mapping
+        chrom_index: Dict[str, Tuple[List[int], List[Tuple[int, int, int]]]] = {}
+        grouped: Dict[str, List[Tuple[int, int, int]]] = {}
+        for orig_idx, (chrom, start, end) in enumerate(intervals):
+            grouped.setdefault(chrom, []).append((start, end, orig_idx))
+        for chrom, items in grouped.items():
+            items.sort(key=lambda x: x[0])
+            chrom_index[chrom] = ([x[0] for x in items], items)
+
         with open(sam_file_path, "r") as f:
             for line in f:
                 if line.startswith("@"):
                     continue
-                parts = line.strip().split("\t")
+                parts = line.rstrip("\n").split("\t")
                 if len(parts) < 11:
                     continue
-                
+
                 r_chrom = parts[2]
+                entry = chrom_index.get(r_chrom)
+                if entry is None:
+                    continue
+
                 r_pos = int(parts[3])
-                
-                # Fast bisect lookup of candidate interval
+                starts, items = entry
                 b_idx = bisect.bisect_right(starts, r_pos) - 1
-                if b_idx >= 0 and b_idx < len(sorted_intervals):
-                    orig_idx, (chrom, start, end) = sorted_intervals[b_idx]
-                    if r_chrom == chrom and start <= r_pos < end:
-                        read_info = {
+                if b_idx >= 0:
+                    start, end, orig_idx = items[b_idx]
+                    if start <= r_pos < end:
+                        interval_reads[orig_idx].append({
                             "pos": r_pos,
                             "mapq": int(parts[4]),
                             "cigar": parts[5],
                             "seq": parts[9]
-                        }
-                        interval_reads[orig_idx].append(read_info)
+                        })
+
+        feature_rows = []
+        for idx, (chrom, start, end) in enumerate(intervals):
+            feats = self.extract_features_from_reads(interval_reads[idx], chrom, start, end)
+            feats["region_id"] = idx
+            feats["chrom"] = chrom
+            feats["start"] = start
+            feats["end"] = end
+            feature_rows.append(feats)
+
+        return pd.DataFrame(feature_rows)
+
+    def extract_from_reads_list(self,
+                                reads_data: List[Dict],
+                                intervals: List[Tuple[str, int, int]]) -> pd.DataFrame:
+        """
+        Extracts features directly from pre-loaded in-memory reads (avoids re-reading SAM from disk).
+        """
+        interval_reads: Dict[int, List[Dict]] = {i: [] for i in range(len(intervals))}
+        chrom_index: Dict[str, Tuple[List[int], List[Tuple[int, int, int]]]] = {}
+        grouped: Dict[str, List[Tuple[int, int, int]]] = {}
+        for orig_idx, (chrom, start, end) in enumerate(intervals):
+            grouped.setdefault(chrom, []).append((start, end, orig_idx))
+        for chrom, items in grouped.items():
+            items.sort(key=lambda x: x[0])
+            chrom_index[chrom] = ([x[0] for x in items], items)
+
+        for r in reads_data:
+            entry = chrom_index.get(r.get("chrom", "chr1"))
+            if entry is None:
+                continue
+            r_pos = r["pos"]
+            starts, items = entry
+            b_idx = bisect.bisect_right(starts, r_pos) - 1
+            if b_idx >= 0:
+                start, end, orig_idx = items[b_idx]
+                if start <= r_pos < end:
+                    interval_reads[orig_idx].append(r)
 
         feature_rows = []
         for idx, (chrom, start, end) in enumerate(intervals):
