@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-05 18:17:27",
+  "generated_at": "2026-12-05 18:26:57",
   "dataset": {
     "chrom": "chr1",
     "region_length_bp": 5000000,
     "total_reads": 2240000,
-    "sequential_ref_time_s": 20.78,
+    "sequential_ref_time_s": 21.275,
     "mean_depth_x": 66.22,
     "max_depth_x": 235,
     "pct_bases_ge_10x": 99.85,
@@ -61,14 +61,14 @@
   },
   "research_gap_verification": {
     "baseline_makespan_s": 157.81,
-    "proposed_makespan_s": 126.381,
+    "proposed_makespan_s": 126.379,
     "speedup_x": 1.25,
     "runtime_reduction_pct": 19.92,
     "baseline_straggler_s": 50.417,
     "proposed_straggler_s": 2.281,
     "straggler_reduction_pct": 95.47,
     "baseline_utilization_pct": 81.15,
-    "proposed_utilization_pct": 97.09,
+    "proposed_utilization_pct": 97.1,
     "baseline_jains_fairness": 0.9794,
     "proposed_jains_fairness": 0.9999,
     "gap1_skew_reduction_gain_pct": 18.36,
@@ -108,7 +108,7 @@
     },
     {
       "Scenario": "3. Static + LPT (Homogeneous)",
-      "Makespan (s)": 129.229,
+      "Makespan (s)": 129.227,
       "Speedup": 1.22,
       "Runtime Reduction (%)": 18.11,
       "Straggler Latency (s)": 7.675,
@@ -118,12 +118,12 @@
       "Load Imbalance (LIF)": 1.0385,
       "Idle Waste (s)": 18.82,
       "Duration CV": 1.2846,
-      "Overhead (ms)": 2365.88,
+      "Overhead (ms)": 2363.68,
       "Total Partitions": 50
     },
     {
       "Scenario": "4. Static + HLPT (ANODE-only)",
-      "Makespan (s)": 130.183,
+      "Makespan (s)": 130.182,
       "Speedup": 1.21,
       "Runtime Reduction (%)": 17.51,
       "Straggler Latency (s)": 15.235,
@@ -133,12 +133,12 @@
       "Load Imbalance (LIF)": 1.0712,
       "Idle Waste (s)": 33.97,
       "Duration CV": 1.2199,
-      "Overhead (ms)": 2365.68,
+      "Overhead (ms)": 2364.12,
       "Total Partitions": 50
     },
     {
       "Scenario": "5. Adaptive + FIFO (LPA-only)",
-      "Makespan (s)": 128.835,
+      "Makespan (s)": 128.832,
       "Speedup": 1.22,
       "Runtime Reduction (%)": 18.36,
       "Straggler Latency (s)": 6.915,
@@ -148,22 +148,22 @@
       "Load Imbalance (LIF)": 1.0257,
       "Idle Waste (s)": 12.681,
       "Duration CV": 0.6922,
-      "Overhead (ms)": 2370.78,
+      "Overhead (ms)": 2368.29,
       "Total Partitions": 89
     },
     {
       "Scenario": "6. Proposed (Adaptive + HLPT)",
-      "Makespan (s)": 126.381,
+      "Makespan (s)": 126.379,
       "Speedup": 1.25,
       "Runtime Reduction (%)": 19.92,
       "Straggler Latency (s)": 2.281,
       "Straggler Reduction (%)": 95.47,
-      "Cluster Utilization (%)": 97.09,
+      "Cluster Utilization (%)": 97.1,
       "Jain's Fairness": 0.9999,
       "Load Imbalance (LIF)": 1.0106,
       "Idle Waste (s)": 5.204,
       "Duration CV": 0.7502,
-      "Overhead (ms)": 2371.21,
+      "Overhead (ms)": 2368.85,
       "Total Partitions": 89
     }
   ],
@@ -232,8 +232,8 @@
     },
     {
       "scenario": "3. Static + LPT (Homogeneous)",
-      "makespan_ms": 129229.05,
-      "makespan_sec": 129.229,
+      "makespan_ms": 129226.85,
+      "makespan_sec": 129.227,
       "compute_makespan_sec": 126.863,
       "straggler_duration_ms": 7675.27,
       "straggler_ratio": 21.13,
@@ -243,8 +243,8 @@
       "duration_std_ms": 12553.56,
       "duration_cv": 1.2846,
       "cluster_utilization_pct": 94.53,
-      "overhead_ms": 2365.88,
-      "overhead_pct": 1.831,
+      "overhead_ms": 2363.68,
+      "overhead_pct": 1.829,
       "total_tasks": 50,
       "worker_loads": {
         "worker_node_1": 119187.9,
@@ -263,8 +263,8 @@
     },
     {
       "scenario": "4. Static + HLPT (ANODE-only)",
-      "makespan_ms": 130183.49,
-      "makespan_sec": 130.183,
+      "makespan_ms": 130181.93,
+      "makespan_sec": 130.182,
       "compute_makespan_sec": 127.818,
       "straggler_duration_ms": 15235.29,
       "straggler_ratio": 17.47,
@@ -274,8 +274,8 @@
       "duration_std_ms": 11645.31,
       "duration_cv": 1.2199,
       "cluster_utilization_pct": 91.66,
-      "overhead_ms": 2365.68,
-      "overhead_pct": 1.817,
+      "overhead_ms": 2364.12,
+      "overhead_pct": 1.816,
       "total_tasks": 50,
       "worker_loads": {
         "worker_node_1": 127817.81,
@@ -294,8 +294,8 @@
     },
     {
       "scenario": "5. Adaptive + FIFO (LPA-only)",
-      "makespan_ms": 128834.58,
-      "makespan_sec": 128.835,
+      "makespan_ms": 128832.09,
+      "makespan_sec": 128.832,
       "compute_makespan_sec": 126.464,
       "straggler_duration_ms": 6915.32,
       "straggler_ratio": 4.75,
@@ -305,8 +305,8 @@
       "duration_std_ms": 3835.73,
       "duration_cv": 0.6922,
       "cluster_utilization_pct": 95.7,
-      "overhead_ms": 2370.78,
-      "overhead_pct": 1.84,
+      "overhead_ms": 2368.29,
+      "overhead_pct": 1.838,
       "total_tasks": 89,
       "worker_loads": {
         "worker_node_1": 119548.48,
@@ -325,8 +325,8 @@
     },
     {
       "scenario": "6. Proposed (Adaptive + HLPT)",
-      "makespan_ms": 126380.96,
-      "makespan_sec": 126.381,
+      "makespan_ms": 126378.6,
+      "makespan_sec": 126.379,
       "compute_makespan_sec": 124.01,
       "straggler_duration_ms": 2281.35,
       "straggler_ratio": 5.1,
@@ -335,9 +335,9 @@
       "total_idle_waste_sec": 5.204,
       "duration_std_ms": 4137.14,
       "duration_cv": 0.7502,
-      "cluster_utilization_pct": 97.09,
-      "overhead_ms": 2371.21,
-      "overhead_pct": 1.876,
+      "cluster_utilization_pct": 97.1,
+      "overhead_ms": 2368.85,
+      "overhead_pct": 1.874,
       "total_tasks": 89,
       "worker_loads": {
         "worker_node_1": 123138.73,
@@ -4926,7 +4926,7 @@
       "R2": 0.9848,
       "CV_RMSE": 224.5435,
       "CV_R2": 0.9932,
-      "Inference_ms": 1.186
+      "Inference_ms": 3.142
     },
     "feature_importances": {
       "sampled_read_count": 0.3301,
@@ -4948,7 +4948,7 @@
         "RMSE_ms": 347.6201,
         "CV_RMSE_ms": 224.5435,
         "MAPE_pct": 4.84,
-        "Inference_ms": 1.186
+        "Inference_ms": 3.142
       },
       {
         "Model": "Random Forest Regressor",
@@ -4959,7 +4959,7 @@
         "RMSE_ms": 427.5389,
         "CV_RMSE_ms": 246.9268,
         "MAPE_pct": 6.62,
-        "Inference_ms": 31.878
+        "Inference_ms": 41.768
       },
       {
         "Model": "HistGradientBoosting (CatBoost-style)",
@@ -4970,13 +4970,13 @@
         "RMSE_ms": 1628.3292,
         "CV_RMSE_ms": 1609.4283,
         "MAPE_pct": 57.26,
-        "Inference_ms": 2.305
+        "Inference_ms": 2.308
       }
     ],
     "sampling_sensitivity": [
       {
         "sampling_pct": 1,
-        "extraction_time_ms": 1725.15,
+        "extraction_time_ms": 1702.92,
         "R2": 0.98,
         "CV_R2": 0.9896,
         "MAE_ms": 279.9747,
@@ -4985,7 +4985,7 @@
       },
       {
         "sampling_pct": 2,
-        "extraction_time_ms": 1710.87,
+        "extraction_time_ms": 1692.44,
         "R2": 0.9832,
         "CV_R2": 0.9882,
         "MAE_ms": 234.9095,
@@ -4994,7 +4994,7 @@
       },
       {
         "sampling_pct": 5,
-        "extraction_time_ms": 2278.04,
+        "extraction_time_ms": 2368.61,
         "R2": 0.977,
         "CV_R2": 0.9913,
         "MAE_ms": 292.2836,
@@ -5003,7 +5003,7 @@
       },
       {
         "sampling_pct": 10,
-        "extraction_time_ms": 2944.56,
+        "extraction_time_ms": 2976.94,
         "R2": 0.9783,
         "CV_R2": 0.9884,
         "MAE_ms": 260.7958,

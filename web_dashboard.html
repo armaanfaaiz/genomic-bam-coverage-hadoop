@@ -595,7 +595,7 @@
           </div>
           <div class="flex flex-wrap gap-2 text-xs">
             <button onclick="copyLatex()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold">Copy LaTeX</button>
-            <a href="/api/export/latex" download="paper_tables.tex" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Download .tex</a>
+            <a id="latex-download-link" href="results/paper_tables.tex" download="paper_tables.tex" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Download .tex</a>
             <button onclick="downloadCSV()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold">Download CSV</button>
           </div>
         </div>
@@ -654,6 +654,8 @@
         if (res.ok) {
           DATA = await res.json();
           API_ONLINE = true;
+          const dlLink = document.getElementById("latex-download-link");
+          if (dlLink) dlLink.href = "/api/export/latex";
           badge.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
           badge.innerText = "● Live Python Research API";
         }

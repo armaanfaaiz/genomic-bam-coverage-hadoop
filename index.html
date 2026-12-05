@@ -1,1437 +1,1331 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-  <meta http-equiv="Pragma" content="no-cache" />
-  <meta http-equiv="Expires" content="0" />
-  <title>Genomic BAM Coverage on Hadoop - Cloud & Research Hub</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <title>GenomicHadoop — Research Gap Verification Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
   <style>
-    @keyframes pulse-subtle {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.85; transform: scale(1.02); }
+    body { background: #070b14; color: #e2e8f0; }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.88) 0%, rgba(9, 14, 26, 0.94) 100%);
+      border: 1px solid rgba(51, 65, 85, 0.65);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.6);
     }
-    .animate-pulse-subtle {
-      animation: pulse-subtle 3s infinite ease-in-out;
+    .glass-card-accent {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(15, 23, 42, 0.95) 45%, rgba(59, 130, 246, 0.08) 100%);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      box-shadow: 0 18px 40px -15px rgba(16, 185, 129, 0.2);
+    }
+    .tab-btn { transition: all 0.18s ease; }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #2563eb, #059669);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    canvas { display: block; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    .tooltip-box {
+      pointer-events: none;
+      position: fixed;
+      z-index: 100;
+      background: rgba(2, 6, 23, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 11px;
+      color: #e2e8f0;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.65);
+      display: none;
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased selection:bg-blue-600 selection:text-white">
+<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
 
-  <!-- Top Sticky Navigation Bar -->
-  <nav class="sticky top-0 z-50 bg-slate-900/90 border-b border-slate-800 backdrop-blur-md px-6 py-3.5">
-    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+  <div id="global-tooltip" class="tooltip-box font-mono"></div>
+
+  <!-- Lightbox Modal for 300 DPI Figures -->
+  <div id="lightbox" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4" onclick="closeLightbox()">
+    <div class="max-w-6xl w-full bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <h3 id="lightbox-title" class="text-sm font-bold text-white"></h3>
+        <div class="flex items-center gap-2">
+          <a id="lightbox-download" href="#" download class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Download 300 DPI PNG</a>
+          <button onclick="closeLightbox()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Close ✕</button>
+        </div>
+      </div>
+      <img id="lightbox-img" src="" alt="Publication Figure" class="w-full max-h-[80vh] object-contain rounded-xl bg-white p-2" />
+    </div>
+  </div>
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-40 bg-slate-950/88 backdrop-blur-xl border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-emerald-500 flex items-center justify-center shadow-lg shadow-blue-500/20 font-bold text-white text-base">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 via-cyan-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-cyan-500/20 text-lg">
           🧬
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <span class="text-base font-bold text-white tracking-tight">GenomicHadoop</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">1.09 GB Generated & Benchmarked</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">100% Local (0 Cloud Cost)</span>
-          </div>
-          <p class="text-xs text-slate-400">Exact BAM Coverage • ML Workload Prediction • HLPT Heterogeneous Scheduling</p>
-        </div>
-      </div>
-
-      <!-- Navigation Tabs -->
-      <div class="flex items-center space-x-1.5 overflow-x-auto text-xs font-medium bg-slate-950/60 p-1.5 rounded-xl border border-slate-800">
-        <button onclick="switchTab('simulation')" id="tab-simulation" class="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white font-semibold transition shadow-sm">
-          🖥️ Cluster Monitor
-        </button>
-        <button onclick="switchTab('docker')" id="tab-docker" class="px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-slate-200 transition">
-          🐳 Local Docker Hadoop
-        </button>
-        <button onclick="switchTab('bigdata')" id="tab-bigdata" class="px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-slate-200 transition">
-          📦 15GB Big Data Lab
-        </button>
-        <button onclick="switchTab('browser')" id="tab-browser" class="px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-slate-200 transition">
-          📊 Genome Browser
-        </button>
-        <button onclick="switchTab('ml')" id="tab-ml" class="px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-slate-200 transition">
-          🧠 ML Workload Studio
-        </button>
-        <button onclick="switchTab('benchmarks')" id="tab-benchmarks" class="px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-slate-200 transition">
-          📈 Evaluation Report
-        </button>
-      </div>
-    </div>
-  </nav>
-
-  <main class="max-w-7xl mx-auto p-4 md:p-6 space-y-6">
-
-    <!-- ========================================================================= -->
-    <!-- TAB 1: CLUSTER MONITOR & LIVE HETEROGENEOUS SIMULATION -->
-    <!-- ========================================================================= -->
-    <section id="panel-simulation" class="space-y-6">
-      <!-- ===================================================================== -->
-      <!-- EXECUTIVE HEAD-TO-HEAD WINNER CARD (STATIC VS ADAPTIVE) -->
-      <!-- ===================================================================== -->
-      <div class="bg-gradient-to-r from-slate-900 via-emerald-950/20 to-slate-900 border-2 border-emerald-500/50 rounded-2xl p-6 shadow-2xl shadow-emerald-950/30 space-y-4">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-xl font-bold text-emerald-400">
-              🏆
-            </div>
-            <div>
-              <div class="flex items-center gap-2">
-                <h2 class="text-base font-extrabold text-white tracking-wide uppercase">Head-to-Head Benchmark: Who is Winning?</h2>
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500 text-slate-950 shadow-sm animate-pulse">
-                  ADAPTIVE PARTITIONING WINS
-                </span>
-              </div>
-              <p class="text-xs text-slate-400 mt-0.5">
-                Empirical experimental data comparing Static Fixed Partitioning vs. ML-Guided Adaptive Partitioning across 2.24M – 3.15M alignments.
-              </p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] font-mono text-emerald-400 font-semibold">
-              ✓ Verified on 4 Heterogeneous Nodes
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">GenomicHadoop Verification Studio</h1>
+            <span id="api-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              Loading Empirical Data...
+            </span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              100.0% Exact Base Concordance
             </span>
           </div>
+          <p class="text-[11px] text-slate-400">
+            Sampling-Guided ML Adaptive Partitioning &amp; HLPT Heterogeneity-Aware Scheduling for Exact BAM Coverage
+          </p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 overflow-x-auto bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-xs font-medium">
+        <button onclick="switchTab('overview')" id="tab-overview" class="tab-btn active px-3 py-1.5 rounded-lg whitespace-nowrap">Research Gap Proof</button>
+        <button onclick="switchTab('lab')" id="tab-lab" class="tab-btn px-3 py-1.5 rounded-lg text-slate-400 hover:text-white whitespace-nowrap">What-If Lab</button>
+        <button onclick="switchTab('ml')" id="tab-ml" class="tab-btn px-3 py-1.5 rounded-lg text-slate-400 hover:text-white whitespace-nowrap">ML Studio</button>
+        <button onclick="switchTab('browser')" id="tab-browser" class="tab-btn px-3 py-1.5 rounded-lg text-slate-400 hover:text-white whitespace-nowrap">Genome Browser</button>
+        <button onclick="switchTab('scaling')" id="tab-scaling" class="tab-btn px-3 py-1.5 rounded-lg text-slate-400 hover:text-white whitespace-nowrap">Real BAM &amp; Scale</button>
+        <button onclick="switchTab('paper')" id="tab-paper" class="tab-btn px-3 py-1.5 rounded-lg text-slate-400 hover:text-white whitespace-nowrap">Paper &amp; LaTeX</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: RESEARCH GAP PROOF & 6-WAY ABLATION                            -->
+    <!-- ===================================================================== -->
+    <section id="panel-overview" class="space-y-6">
+
+      <!-- Research Gap Executive Proof Banner -->
+      <div class="glass-card-accent rounded-2xl p-6 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500 text-slate-950">
+                Research Gap Verified
+              </span>
+              <span id="meta-timestamp" class="text-[11px] font-mono text-slate-400"></span>
+            </div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-white mt-1.5">
+              Empirical Verification: Eliminating Genomic Data Skew &amp; Hardware Heterogeneity Stragglers
+            </h2>
+            <p class="text-xs text-slate-300 mt-1 max-w-3xl leading-relaxed">
+              Standard Hadoop MapReduce suffers from two compounding bottlenecks: (1) <strong class="text-amber-300">Data Skew</strong> from uniform fixed-coordinate bins over high-depth hotspots, and (2) <strong class="text-cyan-300">Node Heterogeneity</strong> when FIFO/homogeneous schedulers assign heavy partitions to slow workers. Below is the verified 6-way ablation on <span id="meta-reads" class="font-mono text-white font-semibold">2,240,000</span> alignments across <span id="meta-bp" class="font-mono text-white font-semibold">5,000,000</span> bp.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="switchTab('paper')" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-emerald-300 transition">
+              Export LaTeX Tables ↗
+            </button>
+            <button onclick="switchTab('lab')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition shadow-lg shadow-blue-600/25">
+              Stress-Test in What-If Lab →
+            </button>
+          </div>
         </div>
 
-        <!-- The Clear Side-by-Side Table -->
+        <!-- 5 Primary KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Total Speedup</div>
+            <div id="kpi-speedup" class="text-2xl font-extrabold font-mono text-emerald-400 mt-1 tabular-nums">—</div>
+            <div id="kpi-makespan-sub" class="text-[11px] text-slate-400 mt-1 tabular-nums">—</div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Straggler Latency Drop</div>
+            <div id="kpi-straggler" class="text-2xl font-extrabold font-mono text-cyan-400 mt-1 tabular-nums">—</div>
+            <div id="kpi-straggler-sub" class="text-[11px] text-slate-400 mt-1 tabular-nums">—</div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Cluster Utilization</div>
+            <div id="kpi-util" class="text-2xl font-extrabold font-mono text-blue-400 mt-1 tabular-nums">—</div>
+            <div id="kpi-util-sub" class="text-[11px] text-slate-400 mt-1 tabular-nums">—</div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Jain's Fairness Index</div>
+            <div id="kpi-jain" class="text-2xl font-extrabold font-mono text-purple-400 mt-1 tabular-nums">—</div>
+            <div id="kpi-jain-sub" class="text-[11px] text-slate-400 mt-1 tabular-nums">Ideal = 1.0000</div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-950/80 border border-emerald-500/30">
+            <div class="text-[10px] uppercase tracking-wider text-emerald-300 font-semibold">Exact Concordance</div>
+            <div id="kpi-exact" class="text-2xl font-extrabold font-mono text-emerald-400 mt-1 tabular-nums">100.0%</div>
+            <div class="text-[11px] text-emerald-300/80 mt-1">0 / 5,000,000 base errors</div>
+          </div>
+        </div>
+
+        <!-- Research Gap Decomposition Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div class="p-4 rounded-xl bg-slate-950/70 border border-amber-500/30 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-amber-300">Gap 1: Genomic Data Skew</span>
+              <span id="gap1-badge" class="font-mono font-bold text-amber-400">—</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              Uniform 100 kbp bins trap 4×–6× hotspot depths inside single tasks. ML Adaptive Partitioning splits hotspots into <span id="gap1-parts" class="text-white font-mono">—</span> balanced blocks, cutting Duration CV by <span id="gap1-cv" class="text-amber-300 font-mono font-bold">—</span>.
+            </p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-950/70 border border-cyan-500/30 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-cyan-300">Gap 2: Hardware Heterogeneity</span>
+              <span id="gap2-badge" class="font-mono font-bold text-cyan-400">—</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              Round-Robin &amp; FIFO assign heavy partitions blindly to slow 0.6× nodes, causing severe worker idle gaps. ANODE NDT profiling + HLPT routes heavy blocks to high-capacity 1.8× Xeon nodes first.
+            </p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-950/70 border border-emerald-500/40 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-emerald-300">Synergy: Adaptive + HLPT</span>
+              <span id="gap3-badge" class="font-mono font-bold text-emerald-400">—</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              Neither LPA-only nor ANODE-only eliminates tail latency alone. Combining both achieves synchronized worker completion, cutting total cluster idle waste by <span id="gap3-waste" class="text-emerald-300 font-mono font-bold">—</span>.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6-Way Ablation Matrix -->
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">6-Way Research Gap Ablation Study</h3>
+            <p class="text-xs text-slate-400">All runtimes include real measured sampling, ML inference, partitioning, and scheduling overhead.</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-slate-300">
+            Straggler Latency = max(Λᵢ) − min(Λᵢ)
+          </span>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/80">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-900/90 text-slate-400 text-[11px] uppercase tracking-wider">
+                <th class="py-3 px-3">Configuration</th>
+                <th class="py-3 px-2 text-right">Parts</th>
+                <th class="py-3 px-2 text-right">Makespan (s)</th>
+                <th class="py-3 px-2 text-right">Speedup</th>
+                <th class="py-3 px-2 text-right">Straggler (s)</th>
+                <th class="py-3 px-2 text-right">Straggler Drop</th>
+                <th class="py-3 px-2 text-right">Util (%)</th>
+                <th class="py-3 px-2 text-right">Jain's J</th>
+                <th class="py-3 px-2 text-right">Idle Waste</th>
+                <th class="py-3 px-2 text-right">Dur. CV</th>
+                <th class="py-3 px-3 text-right">Overhead</th>
+              </tr>
+            </thead>
+            <tbody id="ablation-tbody" class="divide-y divide-slate-800/70 font-mono text-[11px] tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Interactive Comparative Gantt Chart + Live Defense Replay -->
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Interactive Heterogeneous Worker Gantt Timeline</h3>
+            <p class="text-xs text-slate-400">Hover any task block to inspect exact partition coordinates, read depth, worker capacity, and execution duration.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <select id="gantt-select-top" onchange="renderComparativeGantt()" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"></select>
+            <span class="text-slate-500 font-bold">vs</span>
+            <select id="gantt-select-bot" onchange="renderComparativeGantt()" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-emerald-300"></select>
+            <button id="btn-replay" onclick="toggleGanttReplay()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition">
+              ▶ Replay Execution
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4">
+          <div class="bg-slate-950 rounded-xl border border-slate-800 p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span id="gantt-top-label" class="font-bold text-amber-300">Baseline</span>
+              <span id="gantt-top-stats" class="font-mono text-[11px] text-slate-400"></span>
+            </div>
+            <div class="relative w-full h-44"><canvas id="gantt-canvas-top" class="w-full h-full"></canvas></div>
+          </div>
+
+          <div class="bg-slate-950 rounded-xl border border-emerald-500/30 p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span id="gantt-bot-label" class="font-bold text-emerald-400">Proposed</span>
+              <span id="gantt-bot-stats" class="font-mono text-[11px] text-emerald-300"></span>
+            </div>
+            <div class="relative w-full h-44"><canvas id="gantt-canvas-bot" class="w-full h-full"></canvas></div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 pt-1">
+          <div class="flex flex-wrap items-center gap-4">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-sky-500"></span> Normal Region (30×)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-rose-500"></span> Unsplit Hotspot Straggler (120×–180×)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500"></span> Adaptively Split Sub-Partition</span>
+          </div>
+          <span id="replay-clock" class="font-mono text-cyan-400 font-semibold">Timeline: Complete</span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: LIVE WHAT-IF RESEARCH LAB (BACKEND PYTHON SIMULATOR)           -->
+    <!-- ===================================================================== -->
+    <section id="panel-lab" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-6 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">LIVE PYTHON ENGINE</span>
+            <h2 class="text-lg font-extrabold text-white mt-1">Interactive Research Gap Stress-Test Lab</h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Modify genomic skew severity, adaptive split parameters, and cluster hardware heterogeneity to verify how the research gap widens under extreme conditions.
+            </p>
+          </div>
+          <button id="btn-run-whatif" onclick="runWhatIfLab()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white text-xs font-bold shadow-lg shadow-blue-600/25 transition">
+            ⚡ Run Live 6-Way Simulation
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
+          <!-- Genomic Skew & Partitioner Params -->
+          <div class="p-5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-4">
+            <h3 class="font-bold text-amber-300 uppercase tracking-wider text-[11px]">Genomic Skew &amp; Adaptive Partitioner</h3>
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-300">Hotspot Depth Skew Multiplier</span>
+                <span id="lab-skew-val" class="font-mono font-bold text-amber-400">5.0×</span>
+              </div>
+              <input type="range" id="lab-skew" min="1.5" max="10" step="0.5" value="5.0" class="w-full accent-amber-500" oninput="document.getElementById('lab-skew-val').innerText = parseFloat(this.value).toFixed(1) + '×'" />
+            </div>
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-300">Adaptive Split Threshold Percentile (Q)</span>
+                <span id="lab-pct-val" class="font-mono font-bold text-emerald-400">75th</span>
+              </div>
+              <input type="range" id="lab-pct" min="50" max="90" step="5" value="75" class="w-full accent-emerald-500" oninput="document.getElementById('lab-pct-val').innerText = this.value + 'th'" />
+            </div>
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-300">Max Splits per Hotspot Region (s_max)</span>
+                <span id="lab-splits-val" class="font-mono font-bold text-blue-400">4</span>
+              </div>
+              <input type="range" id="lab-splits" min="2" max="8" step="1" value="4" class="w-full accent-blue-500" oninput="document.getElementById('lab-splits-val').innerText = this.value" />
+            </div>
+          </div>
+
+          <!-- Cluster Hardware Heterogeneity Params -->
+          <div class="p-5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-3">
+            <h3 class="font-bold text-cyan-300 uppercase tracking-wider text-[11px]">Heterogeneous Worker Node Capacities (Cᵢ)</h3>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <div class="flex justify-between mb-1"><span class="text-slate-300">Node 1 (Fast)</span><span id="cap1-val" class="font-mono font-bold text-emerald-400">1.8×</span></div>
+                <input type="range" id="cap1" min="0.5" max="3.0" step="0.1" value="1.8" class="w-full accent-emerald-500" oninput="document.getElementById('cap1-val').innerText = parseFloat(this.value).toFixed(1) + '×'" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-1"><span class="text-slate-300">Node 2 (Std)</span><span id="cap2-val" class="font-mono font-bold text-blue-400">1.2×</span></div>
+                <input type="range" id="cap2" min="0.5" max="3.0" step="0.1" value="1.2" class="w-full accent-blue-500" oninput="document.getElementById('cap2-val').innerText = parseFloat(this.value).toFixed(1) + '×'" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-1"><span class="text-slate-300">Node 3 (Base)</span><span id="cap3-val" class="font-mono font-bold text-amber-400">1.0×</span></div>
+                <input type="range" id="cap3" min="0.5" max="3.0" step="0.1" value="1.0" class="w-full accent-amber-500" oninput="document.getElementById('cap3-val').innerText = parseFloat(this.value).toFixed(1) + '×'" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-1"><span class="text-slate-300">Node 4 (Slow)</span><span id="cap4-val" class="font-mono font-bold text-rose-400">0.6×</span></div>
+                <input type="range" id="cap4" min="0.2" max="2.0" step="0.1" value="0.6" class="w-full accent-rose-500" oninput="document.getElementById('cap4-val').innerText = parseFloat(this.value).toFixed(1) + '×'" />
+              </div>
+            </div>
+            <div class="flex gap-2 pt-2">
+              <button onclick="applyPreset('default')" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">Default Cluster</button>
+              <button onclick="applyPreset('extreme')" class="px-2.5 py-1 rounded bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/30 text-[11px] text-rose-300">Extreme Skew + Straggler</button>
+              <button onclick="applyPreset('homogeneous')" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">Homogeneous Control</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="lab-results-wrap" class="hidden space-y-4 pt-2">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3" id="lab-kpis"></div>
+          <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/90">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 bg-slate-900/90 text-slate-400 text-[11px] uppercase">
+                  <th class="py-2.5 px-3">Configuration</th>
+                  <th class="py-2.5 px-2 text-right">Parts</th>
+                  <th class="py-2.5 px-2 text-right">Makespan (s)</th>
+                  <th class="py-2.5 px-2 text-right">Speedup</th>
+                  <th class="py-2.5 px-2 text-right">Straggler (s)</th>
+                  <th class="py-2.5 px-2 text-right">Util (%)</th>
+                  <th class="py-2.5 px-3 text-right">Jain's J</th>
+                </tr>
+              </thead>
+              <tbody id="lab-tbody" class="divide-y divide-slate-800/70 font-mono text-[11px] tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: ML WORKLOAD STUDIO (LPA VALIDATION)                            -->
+    <!-- ===================================================================== -->
+    <section id="panel-ml" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Live Real ML Predictor -->
+        <div class="glass-card rounded-2xl p-6 space-y-4 lg:col-span-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-extrabold text-white">Live Trained ML Workload Predictor</h2>
+              <p class="text-xs text-slate-400">Queries the trained scikit-learn model (<code class="text-cyan-400">workload_model.joblib</code>) via <code class="text-emerald-400">POST /api/predict</code>.</p>
+            </div>
+            <span id="ml-model-badge" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-mono text-emerald-300">—</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div>
+              <div class="flex justify-between mb-1"><span class="text-slate-300">Sampled Read Count</span><span id="ml-reads-v" class="font-mono text-blue-400 font-bold">20,000</span></div>
+              <input type="range" id="ml-reads" min="2000" max="160000" step="2000" value="20000" class="w-full accent-blue-500" oninput="runLiveMLPredict()" />
+            </div>
+            <div>
+              <div class="flex justify-between mb-1"><span class="text-slate-300">Estimated Mean Depth</span><span id="ml-depth-v" class="font-mono text-blue-400 font-bold">30.0×</span></div>
+              <input type="range" id="ml-depth" min="5" max="240" step="5" value="30" class="w-full accent-blue-500" oninput="runLiveMLPredict()" />
+            </div>
+            <div>
+              <div class="flex justify-between mb-1"><span class="text-slate-300">CIGAR Mismatch / Clip Rate</span><span id="ml-cigar-v" class="font-mono text-amber-400 font-bold">0.010</span></div>
+              <input type="range" id="ml-cigar" min="0" max="0.08" step="0.005" value="0.01" class="w-full accent-amber-500" oninput="runLiveMLPredict()" />
+            </div>
+            <div>
+              <div class="flex justify-between mb-1"><span class="text-slate-300">GC Content Bias</span><span id="ml-gc-v" class="font-mono text-emerald-400 font-bold">45%</span></div>
+              <input type="range" id="ml-gc" min="25" max="75" step="1" value="45" class="w-full accent-emerald-500" oninput="runLiveMLPredict()" />
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400">Predicted Partition Execution Time</div>
+              <div id="ml-pred-ms" class="text-2xl font-extrabold font-mono text-emerald-400 mt-0.5 tabular-nums">— ms</div>
+              <div id="ml-pred-action" class="text-xs text-slate-400 mt-0.5">—</div>
+            </div>
+            <div id="ml-pred-pill" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              Normal Workload
+            </div>
+          </div>
+
+          <!-- Interactive Parity Plot -->
+          <div class="pt-2 space-y-2">
+            <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Predicted vs. Actual Execution Time (Parity Verification)</h3>
+            <div class="w-full h-56 bg-slate-950 rounded-xl border border-slate-800 p-2">
+              <canvas id="parity-canvas" class="w-full h-full"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Model Comparison & Feature Importances -->
+        <div class="glass-card rounded-2xl p-6 space-y-5">
+          <div>
+            <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">5-Fold CV Model Comparison</h3>
+            <div id="ml-models-list" class="mt-3 space-y-2.5 text-xs"></div>
+          </div>
+          <div class="pt-2 border-t border-slate-800">
+            <h3 class="text-sm font-extrabold text-white uppercase tracking-wider mb-3">Feature Importance Ranking</h3>
+            <div id="ml-features-list" class="space-y-2 text-[11px]"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sampling Fraction Sensitivity Study -->
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Sampling Fraction Sensitivity Study (α = 1%, 2%, 5%, 10%)</h3>
+            <p class="text-xs text-slate-400">Verifies that lightweight sampling achieves R² &gt; 0.97 without full-pass I/O overhead.</p>
+          </div>
+        </div>
         <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/90">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
-              <tr class="border-b border-slate-800 bg-slate-900/80 text-slate-400 font-semibold">
-                <th class="py-3 px-4">Performance Metric</th>
-                <th class="py-3 px-4 text-center">Static Baseline</th>
-                <th class="py-3 px-4 text-center bg-emerald-950/30 border-x border-emerald-500/30 text-emerald-300">Adaptive Partitioning (Proposed)</th>
-                <th class="py-3 px-4 text-center">Undisputed Winner</th>
-                <th class="py-3 px-4">Performance Gain & Impact</th>
+              <tr class="border-b border-slate-800 bg-slate-900/90 text-slate-400 text-[11px] uppercase">
+                <th class="py-2.5 px-4">Sampling α (%)</th>
+                <th class="py-2.5 px-4 text-right">Extraction Time (ms)</th>
+                <th class="py-2.5 px-4 text-right">Test R²</th>
+                <th class="py-2.5 px-4 text-right">5-Fold CV R²</th>
+                <th class="py-2.5 px-4 text-right">MAE (ms)</th>
+                <th class="py-2.5 px-4 text-right">RMSE (ms)</th>
+                <th class="py-2.5 px-4 text-right">MAPE (%)</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-800/80 font-mono text-[11px]">
-              <!-- Row 1: Total Job Makespan -->
-              <tr class="hover:bg-slate-900/40 transition">
-                <td class="py-3 px-4 font-sans font-bold text-slate-200">
-                  ⏱️ Total Job Makespan
-                </td>
-                <td class="py-3 px-4 text-center text-slate-300">51.57 s</td>
-                <td class="py-3 px-4 text-center font-bold text-emerald-400 bg-emerald-950/20 border-x border-emerald-500/20 text-sm">45.27 s</td>
-                <td class="py-3 px-4 text-center">
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
-                    🏆 ADAPTIVE WINS
-                  </span>
-                </td>
-                <td class="py-3 px-4 font-sans text-emerald-400 font-bold">
-                  +12.23% Speedup (6.30 seconds faster completion)
-                </td>
-              </tr>
-
-              <!-- Row 2: Worst Straggler Task -->
-              <tr class="hover:bg-slate-900/40 transition">
-                <td class="py-3 px-4 font-sans font-bold text-slate-200">
-                  🐢 Worst Straggler Task Duration
-                </td>
-                <td class="py-3 px-4 text-center text-red-400">50.50 s</td>
-                <td class="py-3 px-4 text-center font-bold text-emerald-400 bg-emerald-950/20 border-x border-emerald-500/20 text-sm">41.00 s</td>
-                <td class="py-3 px-4 text-center">
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
-                    🏆 ADAPTIVE WINS
-                  </span>
-                </td>
-                <td class="py-3 px-4 font-sans text-emerald-400 font-bold">
-                  18.80% Straggler Reduction (no worker stuck on massive hotspot)
-                </td>
-              </tr>
-
-              <!-- Row 3: Peak Computational Skew -->
-              <tr class="hover:bg-slate-900/40 transition">
-                <td class="py-3 px-4 font-sans font-bold text-slate-200">
-                  🏔️ Peak Task Workload (Big Data SAM)
-                </td>
-                <td class="py-3 px-4 text-center text-red-400">3,373.7 ms</td>
-                <td class="py-3 px-4 text-center font-bold text-emerald-400 bg-emerald-950/20 border-x border-emerald-500/20 text-sm">2,499.7 ms</td>
-                <td class="py-3 px-4 text-center">
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
-                    🏆 ADAPTIVE WINS
-                  </span>
-                </td>
-                <td class="py-3 px-4 font-sans text-emerald-400 font-bold">
-                  25.91% Skew Reduction (hotspots split into 68 balanced blocks)
-                </td>
-              </tr>
-
-              <!-- Row 4: Cluster Hardware Utilization -->
-              <tr class="hover:bg-slate-900/40 transition">
-                <td class="py-3 px-4 font-sans font-bold text-slate-200">
-                  ⚡ Cluster Hardware Utilization
-                </td>
-                <td class="py-3 px-4 text-center text-slate-300">89.01%</td>
-                <td class="py-3 px-4 text-center font-bold text-emerald-400 bg-emerald-950/20 border-x border-emerald-500/20 text-sm">98.82%</td>
-                <td class="py-3 px-4 text-center">
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
-                    🏆 ADAPTIVE WINS
-                  </span>
-                </td>
-                <td class="py-3 px-4 font-sans text-emerald-400 font-bold">
-                  +9.81% Higher Cluster Efficiency (workers don't sit idle)
-                </td>
-              </tr>
-
-              <!-- Row 5: Workload Balance (CV) -->
-              <tr class="hover:bg-slate-900/40 transition">
-                <td class="py-3 px-4 font-sans font-bold text-slate-200">
-                  ⚖️ Workload Imbalance (CV)
-                </td>
-                <td class="py-3 px-4 text-center text-red-400">1.0606</td>
-                <td class="py-3 px-4 text-center font-bold text-emerald-400 bg-emerald-950/20 border-x border-emerald-500/20 text-sm">0.5647</td>
-                <td class="py-3 px-4 text-center">
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
-                    🏆 ADAPTIVE WINS
-                  </span>
-                </td>
-                <td class="py-3 px-4 font-sans text-emerald-400 font-bold">
-                  46.76% Variance Drop (near-perfect even distribution)
-                </td>
-              </tr>
-
-              <!-- Row 6: Exact Correctness -->
-              <tr class="hover:bg-slate-900/40 transition bg-slate-900/20">
-                <td class="py-3 px-4 font-sans font-bold text-slate-200">
-                  🎯 Exact Base-Pair Correctness
-                </td>
-                <td class="py-3 px-4 text-center text-emerald-400 font-bold">100.0%</td>
-                <td class="py-3 px-4 text-center text-emerald-400 font-bold bg-emerald-950/20 border-x border-emerald-500/20">100.0%</td>
-                <td class="py-3 px-4 text-center">
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-400 border border-blue-500/40">
-                    🤝 100% TIED
-                  </span>
-                </td>
-                <td class="py-3 px-4 font-sans text-slate-300">
-                  Exact mathematical match down to single base (0.00 error)
-                </td>
-              </tr>
-            </tbody>
+            <tbody id="sens-tbody" class="divide-y divide-slate-800/70 font-mono text-[11px] tabular-nums"></tbody>
           </table>
-        </div>
-      </div>
-
-      
-            <!-- ===================================================================== -->
-      <!-- PUBLICATION-GRADE COMPLETE SYSTEM WORKFLOW DIAGRAM -->
-      <!-- ===================================================================== -->
-      <div class="bg-slate-900 border-2 border-blue-500/40 rounded-2xl p-6 shadow-2xl space-y-4">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-xl font-bold text-blue-400">
-              📐
-            </div>
-            <div>
-              <div class="flex items-center gap-2">
-                <h3 class="text-base font-extrabold text-white tracking-wide uppercase">Complete System Architecture & Workflow Diagram</h3>
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-400 border border-blue-500/40">
-                  300 DPI High-Resolution
-                </span>
-              </div>
-              <p class="text-xs text-slate-400 mt-0.5">
-                Full 5-step distributed pipeline from BAM streaming ingestion to PanDepth difference-array MapReduce on heterogeneous Hadoop.
-              </p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <a href="/results/pipeline_workflow_architecture.png" target="_blank" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-lg shadow-blue-500/20 transition">
-              Open Full 300 DPI Image ↗
-            </a>
-          </div>
-        </div>
-
-        <div class="rounded-xl overflow-hidden border border-slate-800 bg-slate-950 p-2">
-          <img src="/results/pipeline_workflow_architecture.png" alt="Complete Workflow Architecture Diagram" class="w-full h-auto rounded-lg shadow-lg hover:scale-[1.01] transition-transform duration-300" />
-        </div>
-      </div>
-
-
-      <!-- Live Control Bar -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-          <button id="btn-run-baseline" onclick="startSimulation('baseline')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs transition flex items-center gap-2 shadow-lg shadow-amber-600/20">
-            <span>▶</span> Run Baseline (Static + FIFO)
-          </button>
-          <button id="btn-run-proposed" onclick="startSimulation('proposed')" class="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white font-semibold text-xs transition flex items-center gap-2 shadow-lg shadow-blue-600/20">
-            <span>▶</span> Run Proposed (Adaptive + HLPT)
-          </button>
-          <button onclick="resetSimulation()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition border border-slate-700">
-            Reset
-          </button>
-        </div>
-
-        <div class="flex items-center gap-6 text-xs">
-          <div>
-            <span class="text-slate-400">Scheduling Policy:</span>
-            <span id="sim-policy" class="font-bold text-white ml-1">Idle</span>
-          </div>
-          <div>
-            <span class="text-slate-400">Makespan Clock:</span>
-            <span id="sim-clock" class="font-mono text-sm font-bold text-emerald-400 ml-1">0.0 s</span>
-          </div>
-          <div>
-            <span class="text-slate-400">Completed Partitions:</span>
-            <span id="sim-progress" class="font-bold text-blue-400 ml-1">0 / 50</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 4 Heterogeneous Worker Racks -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        <!-- Node 1 -->
-        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between space-y-4">
-          <div>
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-white flex items-center gap-2 text-sm">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span> Node 1 (Xeon High-Perf)
-              </span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">1.8x Capacity</span>
-            </div>
-            <div class="text-[11px] text-slate-400 mt-1">NDT: 0.556 | 8 vCPU | 32 GB RAM</div>
-
-            <div class="mt-4 space-y-1.5">
-              <div class="flex justify-between text-[11px] text-slate-400">
-                <span>Task Queue Progress</span>
-                <span id="w1-count">0 tasks</span>
-              </div>
-              <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                <div id="w1-bar" class="bg-emerald-500 h-2 rounded-full transition-all duration-150" style="width: 0%"></div>
-              </div>
-            </div>
-
-            <div id="w1-task" class="mt-4 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 font-mono text-xs text-slate-300 min-h-[48px] flex items-center">
-              Idle
-            </div>
-          </div>
-          <div class="pt-3 border-t border-slate-800/80 flex justify-between text-xs text-slate-400">
-            <span>Busy Time: <b id="w1-busy" class="text-slate-200">0.0s</b></span>
-            <span>Done: <b id="w1-done" class="text-slate-200">0</b></span>
-          </div>
-        </div>
-
-        <!-- Node 2 -->
-        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between space-y-4">
-          <div>
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-white flex items-center gap-2 text-sm">
-                <span class="w-2.5 h-2.5 rounded-full bg-blue-400"></span> Node 2 (Standard Compute)
-              </span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">1.2x Capacity</span>
-            </div>
-            <div class="text-[11px] text-slate-400 mt-1">NDT: 0.833 | 4 vCPU | 16 GB RAM</div>
-
-            <div class="mt-4 space-y-1.5">
-              <div class="flex justify-between text-[11px] text-slate-400">
-                <span>Task Queue Progress</span>
-                <span id="w2-count">0 tasks</span>
-              </div>
-              <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                <div id="w2-bar" class="bg-blue-500 h-2 rounded-full transition-all duration-150" style="width: 0%"></div>
-              </div>
-            </div>
-
-            <div id="w2-task" class="mt-4 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 font-mono text-xs text-slate-300 min-h-[48px] flex items-center">
-              Idle
-            </div>
-          </div>
-          <div class="pt-3 border-t border-slate-800/80 flex justify-between text-xs text-slate-400">
-            <span>Busy Time: <b id="w2-busy" class="text-slate-200">0.0s</b></span>
-            <span>Done: <b id="w2-done" class="text-slate-200">0</b></span>
-          </div>
-        </div>
-
-        <!-- Node 3 -->
-        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between space-y-4">
-          <div>
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-white flex items-center gap-2 text-sm">
-                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Node 3 (Baseline)
-              </span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">1.0x Baseline</span>
-            </div>
-            <div class="text-[11px] text-slate-400 mt-1">NDT: 1.000 | 4 vCPU | 16 GB RAM</div>
-
-            <div class="mt-4 space-y-1.5">
-              <div class="flex justify-between text-[11px] text-slate-400">
-                <span>Task Queue Progress</span>
-                <span id="w3-count">0 tasks</span>
-              </div>
-              <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                <div id="w3-bar" class="bg-amber-500 h-2 rounded-full transition-all duration-150" style="width: 0%"></div>
-              </div>
-            </div>
-
-            <div id="w3-task" class="mt-4 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 font-mono text-xs text-slate-300 min-h-[48px] flex items-center">
-              Idle
-            </div>
-          </div>
-          <div class="pt-3 border-t border-slate-800/80 flex justify-between text-xs text-slate-400">
-            <span>Busy Time: <b id="w3-busy" class="text-slate-200">0.0s</b></span>
-            <span>Done: <b id="w3-done" class="text-slate-200">0</b></span>
-          </div>
-        </div>
-
-        <!-- Node 4 -->
-        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between space-y-4">
-          <div>
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-white flex items-center gap-2 text-sm">
-                <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> Node 4 (Slow / Legacy)
-              </span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">0.6x Slow</span>
-            </div>
-            <div class="text-[11px] text-slate-400 mt-1">NDT: 1.667 | 2 vCPU | 8 GB RAM</div>
-
-            <div class="mt-4 space-y-1.5">
-              <div class="flex justify-between text-[11px] text-slate-400">
-                <span>Task Queue Progress</span>
-                <span id="w4-count">0 tasks</span>
-              </div>
-              <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                <div id="w4-bar" class="bg-rose-500 h-2 rounded-full transition-all duration-150" style="width: 0%"></div>
-              </div>
-            </div>
-
-            <div id="w4-task" class="mt-4 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 font-mono text-xs text-slate-300 min-h-[48px] flex items-center">
-              Idle
-            </div>
-          </div>
-          <div class="pt-3 border-t border-slate-800/80 flex justify-between text-xs text-slate-400">
-            <span>Busy Time: <b id="w4-busy" class="text-slate-200">0.0s</b></span>
-            <span>Done: <b id="w4-done" class="text-slate-200">0</b></span>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- Live Diagnostic Feed -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-2">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Hadoop YARN Task Scheduler Diagnostic Stream</h3>
-          <span class="text-[11px] text-slate-500 font-mono">Live Telemetry</span>
-        </div>
-        <div id="sim-diag" class="p-3 bg-slate-950 rounded-xl border border-slate-800 font-mono text-xs space-y-1 max-h-40 overflow-y-auto text-slate-400">
-          <div>[INIT] Cluster topology initialized: 4 Heterogeneous Nodes (Total Capacity: 4.6x relative throughput).</div>
-          <div>[READY] Click "Run Baseline" to observe how slow Node 4 creates severe straggler bottlenecks, or "Run Proposed" for HLPT load balancing.</div>
-        </div>
-      </div>
-
-              <!-- Simulation Real-Time Activity Log -->
-          <div class="bg-slate-950 rounded-xl border border-slate-800 p-4 space-y-2">
-            <div class="flex items-center justify-between text-xs border-b border-slate-800/80 pb-2">
-              <span class="font-bold text-slate-300 uppercase tracking-wider text-[11px]">Real-Time Cluster Event Stream</span>
-              <span class="text-[10px] text-emerald-400 font-mono">Live Distributed Telemetry</span>
-            </div>
-            <div id="sim-logs" class="h-32 overflow-y-auto space-y-1.5 font-mono text-[11px] text-slate-300 pr-2">
-              <div class="text-slate-500 font-mono text-[10px]">&gt; Click 'Run Baseline' or 'Run Proposed' above to observe real-time scheduling...</div>
-            </div>
-          </div>
-    </section>
-
-    <!-- ========================================================================= -->
-    <!-- TAB 2: GOOGLE CLOUD PLATFORM (GCP) DATAPROC HUB -->
-    <!-- ========================================================================= -->
-        <!-- LOCAL DOCKER HADOOP PANEL (100% LOCAL & OFFLINE) -->
-    <section id="panel-docker" class="hidden space-y-6">
-      
-      <!-- Docker Topology Header -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span>
-              <h2 class="text-lg font-bold text-white">Local Heterogeneous Docker Hadoop Cluster (Apache Hadoop 3.3.6)</h2>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">100% Offline • $0 Cloud Cost</span>
-            </div>
-            <p class="text-xs text-slate-400 mt-1 max-w-2xl">
-              Real distributed multi-node Hadoop MapReduce cluster running locally on your workstation via Docker Compose. Simulates hardware heterogeneity with throttled CPU cores and RAM limits.
-            </p>
-          </div>
-          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-right">
-            <div class="text-[10px] text-slate-400">Total Cloud Cost</div>
-            <div class="text-lg font-mono font-bold text-emerald-400">$0.00 (Free)</div>
-            <div class="text-[10px] text-slate-500">Zero External APIs / 100% Local</div>
-          </div>
-        </div>
-
-        <!-- 4 Heterogeneous Docker Containers -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 text-xs">
-          <!-- NameNode / YARN Master -->
-          <div class="p-4 rounded-xl bg-blue-950/40 border border-blue-500/30 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-bold text-blue-400 uppercase">Master Node</span>
-              <span class="w-2 h-2 rounded-full bg-blue-400"></span>
-            </div>
-            <div class="font-bold text-white text-sm">hadoop-namenode</div>
-            <div class="text-slate-400 text-[11px]">HDFS NameNode + YARN RM</div>
-            <div class="pt-2 border-t border-slate-800/80 space-y-1 font-mono text-[10px] text-slate-400">
-              <div>HDFS UI: <a href="http://localhost:9870" target="_blank" class="text-blue-400 hover:underline">localhost:9870</a></div>
-              <div>YARN UI: <a href="http://localhost:8088" target="_blank" class="text-blue-400 hover:underline">localhost:8088</a></div>
-            </div>
-          </div>
-
-          <!-- DataNode 1 (Fast) -->
-          <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-bold text-emerald-400 uppercase">DataNode 1 (Fast)</span>
-              <span class="px-1.5 py-0.5 rounded text-[9px] bg-emerald-500/20 text-emerald-400 font-bold">1.5x Speed</span>
-            </div>
-            <div class="font-bold text-white text-sm">datanode1</div>
-            <div class="text-slate-400 text-[11px]">4 vCPU Cores • 4 GB RAM</div>
-            <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 font-mono">
-              Role: High-Capacity Compute
-            </div>
-          </div>
-
-          <!-- DataNode 2 (Medium) -->
-          <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-bold text-blue-400 uppercase">DataNode 2 (Medium)</span>
-              <span class="px-1.5 py-0.5 rounded text-[9px] bg-blue-500/20 text-blue-400 font-bold">1.0x Speed</span>
-            </div>
-            <div class="font-bold text-white text-sm">datanode2</div>
-            <div class="text-slate-400 text-[11px]">2 vCPU Cores • 2 GB RAM</div>
-            <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 font-mono">
-              Role: Standard Worker
-            </div>
-          </div>
-
-          <!-- DataNode 3 (Slow / Straggler) -->
-          <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-bold text-amber-400 uppercase">DataNode 3 (Slow)</span>
-              <span class="px-1.5 py-0.5 rounded text-[9px] bg-amber-500/20 text-amber-400 font-bold">0.6x Straggler</span>
-            </div>
-            <div class="font-bold text-white text-sm">datanode3</div>
-            <div class="text-slate-400 text-[11px]">1 vCPU Core • 1 GB RAM</div>
-            <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 font-mono">
-              Role: Bottleneck Worker
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Quick Launch & MapReduce Execution -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
-          <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-            <span>🚀 1-Click Cluster Commands (PowerShell)</span>
-          </h3>
-          <div class="space-y-3 text-xs">
-            <div>
-              <div class="text-slate-400 mb-1">1. Start Multi-Node Hadoop Cluster:</div>
-              <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 font-mono text-emerald-400">
-                cd D:\Genomic_BAM_Coverage_Hadoop\docker_hadoop; .\start_cluster.ps1
-              </div>
-            </div>
-            <div>
-              <div class="text-slate-400 mb-1">2. Run Distributed Exact Coverage Job:</div>
-              <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 font-mono text-emerald-400">
-                .\run_hadoop_job.ps1 -InputSam ..\data\alignments_1gb.sam
-              </div>
-            </div>
-            <div>
-              <div class="text-slate-400 mb-1">3. Stop Cluster When Done:</div>
-              <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 font-mono text-slate-400">
-                .\stop_cluster.ps1
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
-          <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-            <span>⚙️ Hadoop Streaming & Java MapReduce Engine</span>
-          </h3>
-          <p class="text-xs text-slate-400 leading-relaxed">
-            The job executes PanDepth-style coordinate difference sweeps across mapped splits:
-          </p>
-          <div class="space-y-2 text-xs">
-            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
-              <span class="font-bold text-blue-400">Mapper (mapper.py):</span>
-              <span class="text-slate-300"> Parses CIGAR (M, I, D, N, S) and outputs deltas (pos, +1) and (pos + len, -1).</span>
-            </div>
-            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
-              <span class="font-bold text-emerald-400">Reducer (reducer.py):</span>
-              <span class="text-slate-300"> Single-pass prefix sum sweep array computes exact coverage per base in O(N) time with O(1) auxiliary memory.</span>
-            </div>
-          </div>
         </div>
       </div>
     </section>
 
-    <!-- ========================================================================= -->
-    <!-- TAB 3: 15GB BIG DATA TESTING LAB -->
-    <!-- ========================================================================= -->
-    <section id="panel-bigdata" class="hidden space-y-6">
-      <!-- ===================================================================== -->
-      <!-- REAL-WORLD 1000 GENOMES PROJECT BAM BENCHMARK (NA12878 CHR20) -->
-      <!-- ===================================================================== -->
-      <div class="bg-gradient-to-r from-emerald-950/40 via-slate-900 to-teal-950/40 border-2 border-emerald-500/50 rounded-2xl p-6 shadow-2xl space-y-5">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-xl font-bold text-emerald-400">
-              🧬
-            </div>
-            <div>
-              <div class="flex items-center gap-2">
-                <h3 class="text-base font-extrabold text-white tracking-wide uppercase">Real-World 1000 Genomes Project BAM Benchmark</h3>
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-slate-950 shadow-sm animate-pulse">
-                  AUTHENTIC HUMAN WGS DATA
-                </span>
-              </div>
-              <p class="text-xs text-slate-400 mt-0.5">
-                Evaluated on authentic binary BAM alignments from Illumina HiSeq sequencing of individual NA12878 across Human Chromosome 20 (63.02 Mbp).
-              </p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] font-mono text-emerald-400 font-semibold">
-              ✓ Pure-Python BGZF Engine (0 C dependencies)
-            </span>
-          </div>
-        </div>
-
-        <!-- 4-Stat Grid -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div class="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
-            <div class="text-slate-500 text-[10px]">Real BAM File</div>
-            <div class="text-sm font-bold font-mono text-white truncate">NA12878_chrom20.bam</div>
-            <div class="text-[10px] text-slate-400">297.12 MB (BGZF Compressed)</div>
-          </div>
-          <div class="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
-            <div class="text-slate-500 text-[10px]">Real Alignments Streamed</div>
-            <div class="text-base font-bold font-mono text-emerald-400">3,227,627 reads</div>
-            <div class="text-[10px] text-slate-400">161,381 sampled (5% rate)</div>
-          </div>
-          <div class="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
-            <div class="text-slate-500 text-[10px]">Human Chromosome</div>
-            <div class="text-base font-bold font-mono text-blue-400">Chromosome 20</div>
-            <div class="text-[10px] text-slate-400">63,025,520 bp span</div>
-          </div>
-          <div class="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
-            <div class="text-slate-500 text-[10px]">Biological Partitioning</div>
-            <div class="text-base font-bold font-mono text-purple-400">64 → 108 Blocks</div>
-            <div class="text-[10px] text-emerald-400">+44 adaptive sub-blocks</div>
-          </div>
-        </div>
-
-        <!-- Comparison Table for Real BAM -->
-        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/90 text-xs">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-slate-800 bg-slate-900/80 text-slate-400 font-semibold text-[11px]">
-                <th class="py-2.5 px-3">Configuration</th>
-                <th class="py-2.5 px-3 text-center">Partitions</th>
-                <th class="py-2.5 px-3 text-center">Makespan</th>
-                <th class="py-2.5 px-3 text-center">Speedup</th>
-                <th class="py-2.5 px-3 text-center">Straggler Drop</th>
-                <th class="py-2.5 px-3">Outcome & Biological Impact</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-800/80 font-mono text-[11px]">
-              <tr class="hover:bg-slate-900/40">
-                <td class="py-2.5 px-3 font-sans font-semibold text-slate-300">Baseline (Static + FIFO)</td>
-                <td class="py-2.5 px-3 text-center text-slate-300">64 fixed blocks</td>
-                <td class="py-2.5 px-3 text-center text-red-400">39.02 s</td>
-                <td class="py-2.5 px-3 text-center text-slate-400">1.00x</td>
-                <td class="py-2.5 px-3 text-center text-slate-400">0.00%</td>
-                <td class="py-2.5 px-3 font-sans text-slate-400">Slow worker stalled on centromeric depth spike</td>
-              </tr>
-              <tr class="hover:bg-slate-900/40 bg-emerald-950/20 font-bold">
-                <td class="py-2.5 px-3 font-sans text-emerald-300">Proposed (Adaptive + HLPT)</td>
-                <td class="py-2.5 px-3 text-center text-emerald-400">108 balanced blocks</td>
-                <td class="py-2.5 px-3 text-center text-emerald-400 font-extrabold text-sm">36.86 s</td>
-                <td class="py-2.5 px-3 text-center text-emerald-400 font-extrabold">+5.53%</td>
-                <td class="py-2.5 px-3 text-center text-emerald-400 font-extrabold">-5.87%</td>
-                <td class="py-2.5 px-3 font-sans text-emerald-400 font-bold">🏆 Adaptive Wins on Authentic Human Sequencing Data</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- ===================================================================== -->
-      <!-- 100GB BIG DATA SCALING EVALUATION & MULTI-SCALE PROGRESSION -->
-      <!-- ===================================================================== -->
-      <div class="bg-gradient-to-r from-blue-950/40 via-slate-900 to-indigo-950/40 border-2 border-blue-500/40 rounded-2xl p-6 shadow-2xl space-y-5">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-xl font-bold text-blue-400">
-              📊
-            </div>
-            <div>
-              <div class="flex items-center gap-2">
-                <h3 class="text-base font-extrabold text-white tracking-wide uppercase">Big Data Scaling Benchmark: 786 MB → 5 GB → 100 GB</h3>
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-400 border border-blue-500/40">
-                  EMPIRICAL + PROJECTED
-                </span>
-              </div>
-              <p class="text-xs text-slate-400 mt-0.5">
-                Evaluates algorithmic stability, constant memory bounds (&lt;150MB), and cluster makespan scaling up to 100 GB (314.5 Million reads).
-              </p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] font-mono text-emerald-400 font-semibold">
-              ✓ 100GB Speedup: +17.77% (Saves ~15 mins)
-            </span>
-          </div>
-        </div>
-
-        <!-- 100GB Multi-Scale Table -->
-        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/90 text-xs">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-slate-800 bg-slate-900/80 text-slate-400 font-semibold text-[11px]">
-                <th class="py-2.5 px-3">Dataset Scale</th>
-                <th class="py-2.5 px-3">Size (GB)</th>
-                <th class="py-2.5 px-3">Alignments</th>
-                <th class="py-2.5 px-3">5% Sampling Time</th>
-                <th class="py-2.5 px-3">Static Partitions</th>
-                <th class="py-2.5 px-3">Adaptive Partitions</th>
-                <th class="py-2.5 px-3">Static Makespan</th>
-                <th class="py-2.5 px-3 text-emerald-400">Adaptive Makespan</th>
-                <th class="py-2.5 px-3 text-emerald-400">Speedup</th>
-                <th class="py-2.5 px-3 text-emerald-400">Straggler Drop</th>
-                <th class="py-2.5 px-3">Status</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-800/80 font-mono text-[11px]">
-              <tr class="hover:bg-slate-900/40">
-                <td class="py-2 px-3 font-sans font-semibold text-slate-300">Standard Testbed</td>
-                <td class="py-2 px-3 text-slate-300">0.77 GB</td>
-                <td class="py-2 px-3 text-slate-400">2,240,000</td>
-                <td class="py-2 px-3 text-amber-400">5.74 s</td>
-                <td class="py-2 px-3 text-slate-300">50 blocks</td>
-                <td class="py-2 px-3 text-emerald-400">89 blocks</td>
-                <td class="py-2 px-3 text-red-400">51.57 s</td>
-                <td class="py-2 px-3 text-emerald-400 font-bold">45.27 s</td>
-                <td class="py-2 px-3 text-emerald-400 font-bold">+12.23%</td>
-                <td class="py-2 px-3 text-emerald-400 font-bold">-18.80%</td>
-                <td class="py-2 px-3 font-sans text-emerald-400">✓ Empirical</td>
-              </tr>
-              <tr class="hover:bg-slate-900/40">
-                <td class="py-2 px-3 font-sans font-semibold text-slate-300">Big Data SAM 1</td>
-                <td class="py-2 px-3 text-slate-300">1.09 GB</td>
-                <td class="py-2 px-3 text-slate-400">3,150,000</td>
-                <td class="py-2 px-3 text-amber-400">10.06 s</td>
-                <td class="py-2 px-3 text-slate-300">50 blocks</td>
-                <td class="py-2 px-3 text-emerald-400">68 blocks</td>
-                <td class="py-2 px-3 text-red-400">71.40 s</td>
-                <td class="py-2 px-3 text-emerald-400 font-bold">62.10 s</td>
-                <td class="py-2 px-3 text-emerald-400 font-bold">+13.02%</td>
-                <td class="py-2 px-3 text-emerald-400 font-bold">-21.40%</td>
-                <td class="py-2 px-3 font-sans text-emerald-400">✓ Empirical</td>
-              </tr>
-              <tr class="hover:bg-slate-900/40 bg-blue-950/20">
-                <td class="py-2 px-3 font-sans font-bold text-blue-300">Big Data SAM 2 (Just Run)</td>
-                <td class="py-2 px-3 text-blue-300 font-bold">5.02 GB</td>
-                <td class="py-2 px-3 text-blue-300 font-bold">15,550,000</td>
-                <td class="py-2 px-3 text-amber-400 font-bold">68.70 s</td>
-                <td class="py-2 px-3 text-slate-300">50 blocks</td>
-                <td class="py-2 px-3 text-emerald-400 font-bold">68 blocks</td>
-                <td class="py-2 px-3 text-red-400">252.3 s</td>
-                <td class="py-2 px-3 text-emerald-400 font-bold">215.5 s</td>
-                <td class="py-2 px-3 text-emerald-400 font-bold">+14.56%</td>
-                <td class="py-2 px-3 text-emerald-400 font-bold">-24.50%</td>
-                <td class="py-2 px-3 font-sans text-emerald-400 font-bold">✓ Empirical</td>
-              </tr>
-              <tr class="hover:bg-slate-900/40">
-                <td class="py-2 px-3 font-sans font-semibold text-slate-300">WGS Target Scale</td>
-                <td class="py-2 px-3 text-slate-300">15.00 GB</td>
-                <td class="py-2 px-3 text-slate-400">47,200,000</td>
-                <td class="py-2 px-3 text-amber-400">38.4 s</td>
-                <td class="py-2 px-3 text-slate-300">100 blocks</td>
-                <td class="py-2 px-3 text-emerald-400">158 blocks</td>
-                <td class="py-2 px-3 text-red-400">725.0 s</td>
-                <td class="py-2 px-3 text-emerald-400 font-bold">612.0 s</td>
-                <td class="py-2 px-3 text-emerald-400 font-bold">+15.59%</td>
-                <td class="py-2 px-3 text-emerald-400 font-bold">-27.80%</td>
-                <td class="py-2 px-3 font-sans text-blue-400">Validated Model</td>
-              </tr>
-              <tr class="hover:bg-slate-900/40 bg-emerald-950/20 font-bold">
-                <td class="py-2 px-3 font-sans text-emerald-300">Full 100 GB Scale</td>
-                <td class="py-2 px-3 text-emerald-400">100.00 GB</td>
-                <td class="py-2 px-3 text-emerald-400">314,500,000</td>
-                <td class="py-2 px-3 text-amber-400">142.0 s</td>
-                <td class="py-2 px-3 text-slate-300">250 blocks</td>
-                <td class="py-2 px-3 text-emerald-400">412 blocks</td>
-                <td class="py-2 px-3 text-red-400">5,120.0 s (~1.42 hrs)</td>
-                <td class="py-2 px-3 text-emerald-400 font-extrabold text-sm">4,210.0 s (~1.17 hrs)</td>
-                <td class="py-2 px-3 text-emerald-400 font-extrabold">+17.77%</td>
-                <td class="py-2 px-3 text-emerald-400 font-extrabold">-32.10%</td>
-                <td class="py-2 px-3 font-sans text-purple-400">100GB Projection</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <!-- 100GB Scaling Key Insights -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-          <div class="p-3.5 bg-slate-950 rounded-xl border border-slate-800 space-y-1">
-            <span class="text-blue-400 font-bold">⚡ Greater Speedup at Scale</span>
-            <p class="text-slate-400 text-[11px] leading-relaxed">
-              Speedup expands from <strong class="text-white">+12.23% at 786MB</strong> to <strong class="text-emerald-400">+17.77% at 100GB</strong> because hotspot stragglers compound exponentially on larger datasets.
-            </p>
-          </div>
-          <div class="p-3.5 bg-slate-950 rounded-xl border border-slate-800 space-y-1">
-            <span class="text-emerald-400 font-bold">🛡️ Straggler Mitigation (+32.1%)</span>
-            <p class="text-slate-400 text-[11px] leading-relaxed">
-              At 100GB, dividing 250 static blocks into 412 balanced sub-partitions eliminates over <strong class="text-white">15 minutes of idle waiting time</strong> across cluster workers.
-            </p>
-          </div>
-          <div class="p-3.5 bg-slate-950 rounded-xl border border-slate-800 space-y-1">
-            <span class="text-amber-400 font-bold">💾 Sub-Linear Sampling Cost</span>
-            <p class="text-slate-400 text-[11px] leading-relaxed">
-              A 5% sample on 100GB takes only <strong class="text-white">142 seconds</strong> (&lt;3.3% of total execution), proving high scalability with constant &lt;150MB memory.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Active Generated Big Data SAM Status Card -->
-      <div class="bg-gradient-to-r from-blue-900/40 via-slate-900 to-emerald-900/40 border border-emerald-500/40 rounded-2xl p-6 shadow-xl space-y-4">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">CURRENT ACTIVE DATASET</span>
-              <h2 class="text-lg font-bold text-white">alignments_1gb.sam (1.09 GB Big Data)</h2>
-            </div>
-            <p class="text-xs text-slate-300 mt-1">
-              Generated locally on D:\Genomic_BAM_Coverage_Hadoop\data\alignments_1gb.sam with constant-memory streaming I/O.
-            </p>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-400 font-mono text-xs font-bold border border-emerald-500/30">
-              ✓ 100% Exact Match Verified
-            </span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div class="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
-            <div class="text-slate-500 text-[10px]">Total File Size</div>
-            <div class="text-base font-bold font-mono text-white">1.09 GB (1,090 MB)</div>
-          </div>
-          <div class="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
-            <div class="text-slate-500 text-[10px]">Total Alignments</div>
-            <div class="text-base font-bold font-mono text-emerald-400">3,150,000 reads</div>
-          </div>
-          <div class="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
-            <div class="text-slate-500 text-[10px]">Stream Write Rate</div>
-            <div class="text-base font-bold font-mono text-blue-400">122.9 MB/s (8.4s)</div>
-          </div>
-          <div class="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
-            <div class="text-slate-500 text-[10px]">5% Sampling Extractor</div>
-            <div class="text-base font-bold font-mono text-amber-400">10.06s (Sub-second/split)</div>
-          </div>
-        </div>
-
-        <!-- 1.09 GB Adaptive Partitioning Skew Reduction -->
-        <div class="p-4 bg-slate-950 rounded-xl border border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div>
-            <div class="text-slate-400 text-[11px]">Static Genomic Partitions</div>
-            <div class="text-lg font-bold text-white">50 Blocks (1 Mbp each)</div>
-            <div class="text-[11px] text-red-400">Peak Task Load: 3,373.7 ms</div>
-          </div>
-          <div>
-            <div class="text-slate-400 text-[11px]">ML Adaptive Partitions</div>
-            <div class="text-lg font-bold text-emerald-400">68 Balanced Blocks</div>
-            <div class="text-[11px] text-emerald-400">Peak Task Load: 2,499.7 ms</div>
-          </div>
-          <div class="p-3 rounded-lg bg-emerald-950/40 border border-emerald-500/30 flex flex-col justify-center">
-            <div class="text-emerald-400 font-bold text-base">25.91% Skew Reduction</div>
-            <div class="text-[10px] text-slate-400">Hotspot tasks split into 2-4 sub-blocks, eliminating stragglers before MapReduce starts.</div>
-          </div>
-        </div>
-      </div>
-      
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
-        <div>
-          <h2 class="text-lg font-bold text-white">Large-Scale Genomic Dataset Benchmark Suite</h2>
-          <p class="text-xs text-slate-400 mt-1 max-w-3xl">
-            Scale your experiments from small prototype runs to full human chromosome and whole-genome BAM files (1GB to 15GB+) without running out of RAM.
-          </p>
-        </div>
-
-        <!-- Scale Presets -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-          
-          <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">QUICK TEST</span>
-            <div class="text-xl font-bold font-mono text-white">1.0 GB</div>
-            <div class="text-xs text-slate-400">~3.2 Million Reads</div>
-            <div class="text-[11px] text-slate-500">Runtime: ~15 seconds</div>
-          </div>
-
-          <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-400">MEDIUM BENCHMARK</span>
-            <div class="text-xl font-bold font-mono text-white">5.0 GB</div>
-            <div class="text-xs text-slate-400">~16 Million Reads</div>
-            <div class="text-[11px] text-slate-500">Runtime: ~1.2 minutes</div>
-          </div>
-
-          <div class="p-4 rounded-xl bg-slate-950 border border-emerald-500/40 ring-1 ring-emerald-500/30 space-y-2 bg-emerald-950/20">
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400">TARGET SCALE</span>
-            <div class="text-xl font-bold font-mono text-emerald-400">15.0 GB</div>
-            <div class="text-xs text-slate-400">~48 Million Reads (chr1 WGS)</div>
-            <div class="text-[11px] text-emerald-400/80">Memory Usage: &lt; 150 MB (Constant)</div>
-          </div>
-
-          <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/20 text-purple-400">STRESS SCALE</span>
-            <div class="text-xl font-bold font-mono text-white">30.0 GB</div>
-            <div class="text-xs text-slate-400">~96 Million Reads</div>
-            <div class="text-[11px] text-slate-500">Full 30x Human Genome Slice</div>
-          </div>
-
-        </div>
-
-        <!-- Terminal Generator Commands -->
-        <div class="p-5 bg-slate-950 rounded-xl border border-slate-800 space-y-3 text-xs">
-          <h3 class="font-bold text-white text-sm">How to Generate or Download 15GB Datasets Locally:</h3>
-          
-          <div class="space-y-2 font-mono">
-            <div class="text-slate-400"># Option 1: Generate high-throughput 15GB synthetic BAM with skew hotspots (constant memory):</div>
-            <div class="p-2.5 bg-slate-900 rounded-lg text-emerald-400">
-              python data\stream_generate_15gb.py --size_gb 15.0 --output data\alignments_15gb.sam
-            </div>
-
-            <div class="text-slate-400 pt-2"># Option 2: Download authentic 1000 Genomes Project NA12878 Chr1 WGS BAM (~12-14 GB):</div>
-            <div class="p-2.5 bg-slate-900 rounded-lg text-blue-400">
-              python data\download_real_15gb_bam.py --dataset 1000genomes_na12878_chr1
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-    </section>
-
-    <!-- ========================================================================= -->
-    <!-- TAB 4: GENOME DEPTH BROWSER -->
-    <!-- ========================================================================= -->
+    <!-- ===================================================================== -->
+    <!-- TAB 4: INTERACTIVE GENOME COVERAGE BROWSER                            -->
+    <!-- ===================================================================== -->
     <section id="panel-browser" class="hidden space-y-6">
-      
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+      <div class="glass-card rounded-2xl p-6 space-y-4">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-bold text-white">Interactive Exact Genomic Coverage Browser</h2>
-            <p class="text-xs text-slate-400">Chromosome 1 (0 - 5,000,000 bp) with Hotspot Skew Annotations</p>
+            <h2 class="text-base font-extrabold text-white">Exact Per-Base Genomic Coverage Track (PanDepth Sweep)</h2>
+            <p class="text-xs text-slate-400">Real computed coverage depth across <span id="cov-chrom-label" class="font-mono text-white">chr1:0–5,000,000</span> with hotspot skew &amp; partition boundary overlays.</p>
           </div>
-          <div class="flex items-center gap-3 text-xs font-mono">
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 bg-blue-500 rounded"></span> Normal Depth (30x)</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 bg-rose-500 rounded"></span> Hotspots (120x - 180x)</span>
+          <div class="flex items-center gap-2 text-xs">
+            <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer">
+              <input type="checkbox" id="toggle-adapt-lines" checked onchange="renderCoverageBrowser()" class="accent-emerald-500" />
+              <span class="text-emerald-300">Show Adaptive Splits</span>
+            </label>
+            <span class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono font-bold">
+              ✓ 0 Base Mismatches
+            </span>
           </div>
         </div>
 
-        <div class="relative w-full h-72 bg-slate-950 rounded-xl p-3 border border-slate-800 overflow-hidden">
-          <canvas id="browser-canvas" class="w-full h-full"></canvas>
+        <div class="w-full h-72 bg-slate-950 rounded-xl border border-slate-800 p-3">
+          <canvas id="coverage-canvas" class="w-full h-full"></canvas>
         </div>
 
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono" id="coverage-stats-grid"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: REAL 1000 GENOMES BAM & 100GB SCALING + DOCKER HADOOP          -->
+    <!-- ===================================================================== -->
+    <section id="panel-scaling" class="hidden space-y-6">
+      <!-- Real 1000 Genomes BAM -->
+      <div class="glass-card-accent rounded-2xl p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-slate-950">AUTHENTIC HUMAN WGS BAM</span>
+            <h2 class="text-base font-extrabold text-white mt-1">1000 Genomes Project Validation (NA12878 Chr20)</h2>
+          </div>
+          <span class="text-[11px] font-mono text-emerald-300">Pure-Python BGZF Binary BAM Engine</span>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/90">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-900/90 text-slate-400 text-[11px] uppercase">
+                <th class="py-2.5 px-3">Dataset</th>
+                <th class="py-2.5 px-3 text-right">Alignments</th>
+                <th class="py-2.5 px-3 text-right">Static → Adaptive</th>
+                <th class="py-2.5 px-3 text-right">Static Makespan</th>
+                <th class="py-2.5 px-3 text-right text-emerald-400">Proposed Makespan</th>
+                <th class="py-2.5 px-3 text-right text-emerald-400">Speedup</th>
+                <th class="py-2.5 px-3 text-right text-emerald-400">Straggler Drop</th>
+              </tr>
+            </thead>
+            <tbody id="real-bam-tbody" class="divide-y divide-slate-800/70 font-mono text-[11px]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Multi-scale 100GB Scaling -->
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div>
+          <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Multi-Scale Big Data Evaluation (0.77 GB → 100 GB)</h3>
+          <p class="text-xs text-slate-400">Constant-memory streaming (&lt;150 MB RAM) scaling from testbed to 314.5M whole-genome alignments.</p>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/90">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-900/90 text-slate-400 text-[11px] uppercase">
+                <th class="py-2.5 px-3">Scale</th>
+                <th class="py-2.5 px-2 text-right">Size (GB)</th>
+                <th class="py-2.5 px-2 text-right">Reads</th>
+                <th class="py-2.5 px-2 text-right">5% Sample (s)</th>
+                <th class="py-2.5 px-2 text-right">Static → Adapt</th>
+                <th class="py-2.5 px-2 text-right">Static (s)</th>
+                <th class="py-2.5 px-2 text-right text-emerald-400">Proposed (s)</th>
+                <th class="py-2.5 px-2 text-right text-emerald-400">Speedup</th>
+                <th class="py-2.5 px-3 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody id="multiscale-tbody" class="divide-y divide-slate-800/70 font-mono text-[11px]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Local Docker Hadoop Deployment -->
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Local Heterogeneous Docker Hadoop 3.3.6 Cluster</h3>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-mono">
-          <div class="p-3 bg-slate-950 rounded-xl border border-slate-800">
-            <div class="text-slate-400">Hotspot 1 (0.8M - 1.4M bp)</div>
-            <div class="text-rose-400 font-bold mt-1">150x Depth (5.0x Skew)</div>
-            <div class="text-slate-500 text-[11px] mt-0.5">Adaptive Splits: 4 sub-partitions</div>
+          <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+            <div class="text-slate-400 font-sans font-semibold">1. Start Heterogeneous Cluster</div>
+            <div class="text-emerald-400 break-all">cd docker_hadoop; .\start_cluster.ps1</div>
+            <button onclick="copyCmd('cd docker_hadoop; .\\start_cluster.ps1')" class="text-[10px] text-blue-400 hover:underline">Copy command</button>
           </div>
-          <div class="p-3 bg-slate-950 rounded-xl border border-slate-800">
-            <div class="text-slate-400">Hotspot 2 (2.5M - 3.1M bp)</div>
-            <div class="text-rose-400 font-bold mt-1">120x Depth (4.0x Skew)</div>
-            <div class="text-slate-500 text-[11px] mt-0.5">Adaptive Splits: 3 sub-partitions</div>
+          <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+            <div class="text-slate-400 font-sans font-semibold">2. Run Exact Coverage MapReduce</div>
+            <div class="text-emerald-400 break-all">.\run_hadoop_job.ps1 -InputSam ..\data\synthetic_alignments.sam</div>
+            <button onclick="copyCmd('.\\run_hadoop_job.ps1 -InputSam ..\\data\\synthetic_alignments.sam')" class="text-[10px] text-blue-400 hover:underline">Copy command</button>
           </div>
-          <div class="p-3 bg-slate-950 rounded-xl border border-slate-800">
-            <div class="text-slate-400">Hotspot 3 (4.2M - 4.6M bp)</div>
-            <div class="text-rose-400 font-bold mt-1">180x Depth (6.0x Skew)</div>
-            <div class="text-slate-500 text-[11px] mt-0.5">Adaptive Splits: 4 sub-partitions</div>
+          <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+            <div class="text-slate-400 font-sans font-semibold">3. Run Full Verification Pipeline</div>
+            <div class="text-emerald-400 break-all">python run_pipeline.py</div>
+            <button onclick="copyCmd('python run_pipeline.py')" class="text-[10px] text-blue-400 hover:underline">Copy command</button>
           </div>
         </div>
       </div>
-
     </section>
 
-    <!-- ========================================================================= -->
-    <!-- TAB 5: ML WORKLOAD PREDICTOR STUDIO -->
-    <!-- ========================================================================= -->
-    <section id="panel-ml" class="hidden space-y-6">
-      
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        <!-- Live Sliders -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4 lg:col-span-2">
-          <h2 class="text-base font-bold text-white">LPA Machine Learning Workload Predictor</h2>
-          <p class="text-xs text-slate-400">Adjust genomic parameters extracted from sampled reads to predict execution time.</p>
-
-          <div class="space-y-4 text-xs pt-2">
-            <div>
-              <div class="flex justify-between mb-1">
-                <span class="text-slate-300">Mean Coverage Depth (x)</span>
-                <span id="slider-depth-val" class="font-mono text-blue-400 font-bold">30.0x</span>
-              </div>
-              <input type="range" id="slider-depth" min="5" max="250" value="30" class="w-full accent-blue-500" oninput="updateMLStudio()">
-            </div>
-
-            <div>
-              <div class="flex justify-between mb-1">
-                <span class="text-slate-300">Sampled Read Alignment Count</span>
-                <span id="slider-reads-val" class="font-mono text-blue-400 font-bold">20,000</span>
-              </div>
-              <input type="range" id="slider-reads" min="2000" max="150000" step="1000" value="20000" class="w-full accent-blue-500" oninput="updateMLStudio()">
-            </div>
-
-            <div>
-              <div class="flex justify-between mb-1">
-                <span class="text-slate-300">CIGAR Alignment Complexity (Indels & Clipping)</span>
-                <span id="slider-cigar-val" class="font-mono text-blue-400 font-bold">0.15</span>
-              </div>
-              <input type="range" id="slider-cigar" min="0" max="1" step="0.05" value="0.15" class="w-full accent-blue-500" oninput="updateMLStudio()">
-            </div>
-
-            <div>
-              <div class="flex justify-between mb-1">
-                <span class="text-slate-300">GC-Content Bias Factor</span>
-                <span id="slider-gc-val" class="font-mono text-blue-400 font-bold">48%</span>
-              </div>
-              <input type="range" id="slider-gc" min="20" max="80" value="48" class="w-full accent-blue-500" oninput="updateMLStudio()">
-            </div>
+    <!-- ===================================================================== -->
+    <!-- TAB 6: PUBLICATION FIGURES & LATEX PAPER EXPORTER                     -->
+    <!-- ===================================================================== -->
+    <section id="panel-paper" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-extrabold text-white">IEEE / Springer LaTeX Table Generator</h2>
+            <p class="text-xs text-slate-400">Auto-generated directly from the latest verified empirical run (<code class="text-emerald-400">results/paper_tables.tex</code>).</p>
           </div>
-
-          <!-- Dynamic Output Prediction -->
-          <div class="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between mt-4">
-            <div>
-              <div class="text-[10px] text-slate-400 uppercase tracking-wider">Estimated Task Execution Time</div>
-              <div id="ml-out-time" class="text-2xl font-bold font-mono text-emerald-400 mt-0.5">1,640 ms</div>
-              <div id="ml-out-action" class="text-xs text-slate-400 mt-1">Standard 100kbp Partition (Normal)</div>
-            </div>
-            <div id="ml-out-pill" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-              Low Workload
-            </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <button onclick="copyLatex()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold">Copy LaTeX</button>
+            <a id="latex-download-link" href="results/paper_tables.tex" download="paper_tables.tex" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Download .tex</a>
+            <button onclick="downloadCSV()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold">Download CSV</button>
           </div>
         </div>
-
-        <!-- Model Stats -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4 text-xs">
-          <h3 class="font-bold text-white text-sm">Model Metrics</h3>
-          <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 font-mono space-y-2">
-            <div class="flex justify-between">
-              <span class="text-slate-400">Model:</span>
-              <span class="text-white font-bold">Random Forest</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-400">R² Score:</span>
-              <span class="text-emerald-400 font-bold">0.9703</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-400">MAE:</span>
-              <span class="text-blue-400">349.05 ms</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-400">RMSE:</span>
-              <span class="text-blue-400">485.23 ms</span>
-            </div>
-          </div>
-
-          <h4 class="font-bold text-slate-300 uppercase tracking-wider text-[11px] pt-2">Feature Importance</h4>
-          <div class="space-y-2 text-[11px]">
-            <div>
-              <div class="flex justify-between text-slate-400 mb-0.5"><span>estimated_mean_depth</span><span>17.2%</span></div>
-              <div class="w-full bg-slate-800 rounded-full h-1.5"><div class="bg-emerald-500 h-1.5 rounded-full" style="width: 17.2%"></div></div>
-            </div>
-            <div>
-              <div class="flex justify-between text-slate-400 mb-0.5"><span>gc_content</span><span>16.9%</span></div>
-              <div class="w-full bg-slate-800 rounded-full h-1.5"><div class="bg-emerald-500 h-1.5 rounded-full" style="width: 16.9%"></div></div>
-            </div>
-            <div>
-              <div class="flex justify-between text-slate-400 mb-0.5"><span>sampled_read_count</span><span>16.4%</span></div>
-              <div class="w-full bg-slate-800 rounded-full h-1.5"><div class="bg-emerald-500 h-1.5 rounded-full" style="width: 16.4%"></div></div>
-            </div>
-            <div>
-              <div class="flex justify-between text-slate-400 mb-0.5"><span>mean_mapq</span><span>14.8%</span></div>
-              <div class="w-full bg-slate-800 rounded-full h-1.5"><div class="bg-emerald-500 h-1.5 rounded-full" style="width: 14.8%"></div></div>
-            </div>
-          </div>
-        </div>
-
+        <pre id="latex-preview" class="p-4 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[11px] text-emerald-300 overflow-x-auto max-h-72 leading-relaxed">Loading LaTeX tables...</pre>
       </div>
 
-    </section>
-
-    <!-- ========================================================================= -->
-    <!-- TAB 6: EVALUATION REPORT & BENCHMARKS -->
-    <!-- ========================================================================= -->
-    <section id="panel-benchmarks" class="hidden space-y-6">
-      
-      <!-- Big KPI Grid -->
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div class="p-5 bg-slate-900 border border-slate-800 rounded-2xl shadow">
-          <div class="text-xs text-slate-400">Total Completion Time</div>
-          <div class="text-3xl font-bold font-mono text-emerald-400 mt-1">45.27 s</div>
-          <div class="text-xs text-emerald-400 mt-1">▼ 12.23% Speedup vs 51.57s</div>
+      <!-- 300 DPI Publication Figures Gallery -->
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div>
+          <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Publication-Ready 300 DPI Figures (Click to Zoom)</h3>
+          <p class="text-xs text-slate-400">All figures are auto-regenerated by <code class="text-cyan-400">run_pipeline.py</code> from the exact same verified benchmark data.</p>
         </div>
-
-        <div class="p-5 bg-slate-900 border border-slate-800 rounded-2xl shadow">
-          <div class="text-xs text-slate-400">Straggler Latency</div>
-          <div class="text-3xl font-bold font-mono text-blue-400 mt-1">41.00 s</div>
-          <div class="text-xs text-blue-400 mt-1">▼ 18.80% Straggler Drop</div>
-        </div>
-
-        <div class="p-5 bg-slate-900 border border-slate-800 rounded-2xl shadow">
-          <div class="text-xs text-slate-400">Cluster Resource Utilization</div>
-          <div class="text-3xl font-bold font-mono text-emerald-400 mt-1">98.82%</div>
-          <div class="text-xs text-emerald-400 mt-1">▲ Up from 89.01% baseline</div>
-        </div>
-
-        <div class="p-5 bg-slate-900 border border-slate-800 rounded-2xl shadow">
-          <div class="text-xs text-slate-400">Exact Correctness</div>
-          <div class="text-3xl font-bold font-mono text-purple-400 mt-1">100.0%</div>
-          <div class="text-xs text-purple-400 mt-1">0.0 Residual Difference</div>
-        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="figures-gallery"></div>
       </div>
-
-      <!-- Full Comparison Table -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl overflow-x-auto text-xs">
-        <h3 class="text-sm font-bold text-white mb-4 uppercase tracking-wider">Experimental Evaluation Summary (2,240,000 Alignments)</h3>
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="border-b border-slate-800 text-slate-400">
-              <th class="py-2.5 px-3">Configuration</th>
-              <th class="py-2.5 px-3">Makespan</th>
-              <th class="py-2.5 px-3">Speedup</th>
-              <th class="py-2.5 px-3">Runtime Reduction</th>
-              <th class="py-2.5 px-3">Straggler Latency</th>
-              <th class="py-2.5 px-3">Cluster Utilization</th>
-              <th class="py-2.5 px-3">Duration CV</th>
-              <th class="py-2.5 px-3">Exact Concordance</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-800/80 font-mono text-slate-300">
-            <tr>
-              <td class="py-3 px-3 font-sans text-slate-200">1. Baseline (Static + FIFO)</td>
-              <td class="py-3 px-3">51.57 s</td>
-              <td class="py-3 px-3">1.00x</td>
-              <td class="py-3 px-3">0.00%</td>
-              <td class="py-3 px-3 text-rose-400 font-bold">50.50 s</td>
-              <td class="py-3 px-3">89.01%</td>
-              <td class="py-3 px-3 text-rose-400">1.0606</td>
-              <td class="py-3 px-3 text-emerald-400 font-bold">100.0% MATCH</td>
-            </tr>
-            <tr>
-              <td class="py-3 px-3 font-sans text-slate-200">2. Static + HLPT</td>
-              <td class="py-3 px-3">45.60 s</td>
-              <td class="py-3 px-3">1.13x</td>
-              <td class="py-3 px-3">11.58%</td>
-              <td class="py-3 px-3 text-emerald-400">39.68 s</td>
-              <td class="py-3 px-3">97.98%</td>
-              <td class="py-3 px-3">0.9297</td>
-              <td class="py-3 px-3 text-emerald-400 font-bold">100.0% MATCH</td>
-            </tr>
-            <tr>
-              <td class="py-3 px-3 font-sans text-slate-200">3. Adaptive + FIFO</td>
-              <td class="py-3 px-3">45.92 s</td>
-              <td class="py-3 px-3">1.12x</td>
-              <td class="py-3 px-3">10.96%</td>
-              <td class="py-3 px-3">44.85 s</td>
-              <td class="py-3 px-3">98.09%</td>
-              <td class="py-3 px-3 text-emerald-400">0.5576</td>
-              <td class="py-3 px-3 text-emerald-400 font-bold">100.0% MATCH</td>
-            </tr>
-            <tr class="bg-blue-950/30 font-bold">
-              <td class="py-3 px-3 font-sans text-blue-300">4. Proposed (Adaptive + HLPT)</td>
-              <td class="py-3 px-3 text-emerald-400">45.27 s</td>
-              <td class="py-3 px-3 text-emerald-400">1.14x</td>
-              <td class="py-3 px-3 text-emerald-400">12.23%</td>
-              <td class="py-3 px-3 text-blue-400">41.00 s</td>
-              <td class="py-3 px-3 text-emerald-400">98.82%</td>
-              <td class="py-3 px-3 text-emerald-400">0.5647</td>
-              <td class="py-3 px-3 text-emerald-400 font-bold">100.0% MATCH</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
     </section>
 
   </main>
 
   <script>
-    // Tab Switcher
-        // Robust Tab Switcher with Null Safety
-    function switchTab(id) {
-      const tabs = ['simulation', 'docker', 'bigdata', 'browser', 'ml', 'benchmarks'];
-      tabs.forEach(t => {
-        const p = document.getElementById(`panel-${t}`);
-        const btn = document.getElementById(`tab-${t}`);
-        if (p) p.classList.add('hidden');
-        if (btn) btn.className = "px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-slate-200 transition";
-      });
+    let DATA = null;
+    let API_ONLINE = false;
+    let REPLAY_TIMER = null;
+    let REPLAY_TIME_S = null;
+    let GANTT_HITBOXES = { top: [], bot: [] };
+    let PARITY_HITBOXES = [];
+    let COV_TRACK_META = null;
 
-      const activeP = document.getElementById(`panel-${id}`);
-      const activeBtn = document.getElementById(`tab-${id}`);
-      if (activeP) activeP.classList.remove('hidden');
-      if (activeBtn) activeBtn.className = "px-3.5 py-1.5 rounded-lg bg-blue-600 text-white font-semibold transition shadow-sm";
-
-      if (id === 'browser' && typeof drawBrowserChart === 'function') {
-        drawBrowserChart();
-      }
-    }
-
-    function copyText(text) {
-      navigator.clipboard.writeText(text);
-      alert("Command copied to clipboard!");
-    }
-
-    // Simulation Runner
-        let simTimer = null;
-    let simClock = 0.0;
-    const workers = [
-      { id: "w1", name: "Node-Fast (1.5x)", cap: 1.5, count: 0, busy: 0 },
-      { id: "w2", name: "Node-Med-1 (1.0x)", cap: 1.0, count: 0, busy: 0 },
-      { id: "w3", name: "Node-Med-2 (1.0x)", cap: 1.0, count: 0, busy: 0 },
-      { id: "w4", name: "Node-Slow (0.6x)", cap: 0.6, count: 0, busy: 0 }
+    const FIGURES = [
+      { title: "Fig 1: 6-Way Makespan & Speedup", path: "results/fig1_makespan_speedup.png" },
+      { title: "Fig 2: Straggler Task Distributions", path: "results/fig2_straggler_mitigation.png" },
+      { title: "Fig 3: Heterogeneous Worker Gantt", path: "results/fig3_worker_timeline_gantt.png" },
+      { title: "Fig 4: ML Parity & Feature Importance", path: "results/fig4_ml_prediction_accuracy.png" },
+      { title: "Fig 5: Exact Base-Level Concordance", path: "results/fig5_coverage_correctness.png" },
+      { title: "Fig 7: Sampling Sensitivity Pareto", path: "results/fig7_sampling_sensitivity.png" }
     ];
 
-        function logSim(msg, style = "text-slate-300") {
-      const box = document.getElementById("sim-logs");
-      if (!box) {
-        console.log(`[SIM ${simClock.toFixed(1)}s]`, msg);
+    function switchTab(id) {
+      ['overview', 'lab', 'ml', 'browser', 'scaling', 'paper'].forEach(t => {
+        const panel = document.getElementById(`panel-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (panel) panel.classList.toggle('hidden', t !== id);
+        if (btn) {
+          btn.classList.toggle('active', t === id);
+          if (t !== id) btn.classList.add('text-slate-400'); else btn.classList.remove('text-slate-400');
+        }
+      });
+      if (id === 'overview') setTimeout(renderComparativeGantt, 30);
+      if (id === 'ml') setTimeout(renderParityPlot, 30);
+      if (id === 'browser') setTimeout(renderCoverageBrowser, 30);
+    }
+
+    async function loadDashboardData() {
+      const badge = document.getElementById("api-status-badge");
+      try {
+        const res = await fetch("/api/results", { cache: "no-store" });
+        if (res.ok) {
+          DATA = await res.json();
+          API_ONLINE = true;
+          const dlLink = document.getElementById("latex-download-link");
+          if (dlLink) dlLink.href = "/api/export/latex";
+          badge.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+          badge.innerText = "● Live Python Research API";
+        }
+      } catch (e) {}
+
+      if (!DATA) {
+        try {
+          const res2 = await fetch("results/dashboard_data.json", { cache: "no-store" });
+          if (res2.ok) {
+            DATA = await res2.json();
+            badge.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/40";
+            badge.innerText = "● Verified Static Snapshot";
+          }
+        } catch (e) {}
+      }
+
+      if (!DATA) {
+        badge.innerText = "⚠ Run python run_pipeline.py";
         return;
       }
-      const time = simClock.toFixed(1) + "s";
-      box.innerHTML += `<div class="${style}"><span class="text-slate-500">[${time}]</span> ${msg}</div>`;
-      box.scrollTop = box.scrollHeight;
+
+      hydrateAll();
+      loadLatexPreview();
     }
 
-    function resetSimulation() {
-      if (simTimer) clearInterval(simTimer);
-      simTimer = null;
-      simClock = 0.0;
-      document.getElementById("sim-clock").innerText = "0.0 s";
-      document.getElementById("sim-policy").innerText = "Idle";
-      document.getElementById("sim-progress").innerText = "0 / 0";
-      workers.forEach(w => {
-        w.count = 0;
-        w.busy = 0;
-        document.getElementById(`${w.id}-bar`).style.width = "0%";
-        document.getElementById(`${w.id}-done`).innerText = "0";
-        document.getElementById(`${w.id}-busy`).innerText = "0.0s";
-        document.getElementById(`${w.id}-task`).innerText = "Ready / Waiting";
-      });
-      document.getElementById("sim-logs").innerHTML = `<div class="text-slate-500 font-mono text-[10px]">&gt; Select a policy above to start real-time heterogeneous simulation...</div>`;
+    function hydrateAll() {
+      const rg = DATA.research_gap_verification;
+      const ds = DATA.dataset;
+      const pb = DATA.partition_balance;
+
+      document.getElementById("meta-timestamp").innerText = `Verified Run: ${DATA.generated_at}`;
+      document.getElementById("meta-reads").innerText = ds.total_reads.toLocaleString();
+      document.getElementById("meta-bp").innerText = ds.region_length_bp.toLocaleString();
+
+      document.getElementById("kpi-speedup").innerText = `${rg.speedup_x.toFixed(2)}×`;
+      document.getElementById("kpi-makespan-sub").innerText = `${rg.baseline_makespan_s.toFixed(2)}s → ${rg.proposed_makespan_s.toFixed(2)}s (−${rg.runtime_reduction_pct.toFixed(1)}%)`;
+
+      document.getElementById("kpi-straggler").innerText = `−${rg.straggler_reduction_pct.toFixed(1)}%`;
+      document.getElementById("kpi-straggler-sub").innerText = `${rg.baseline_straggler_s.toFixed(2)}s → ${rg.proposed_straggler_s.toFixed(2)}s`;
+
+      document.getElementById("kpi-util").innerText = `${rg.proposed_utilization_pct.toFixed(2)}%`;
+      document.getElementById("kpi-util-sub").innerText = `Up from ${rg.baseline_utilization_pct.toFixed(2)}% baseline`;
+
+      document.getElementById("kpi-jain").innerText = rg.proposed_jains_fairness.toFixed(4);
+      document.getElementById("kpi-jain-sub").innerText = `Up from ${rg.baseline_jains_fairness.toFixed(4)} baseline`;
+
+      document.getElementById("gap1-badge").innerText = `+${rg.gap1_skew_reduction_gain_pct.toFixed(1)}% Speedup`;
+      document.getElementById("gap1-parts").innerText = `${pb.static_partitions_count} → ${pb.adaptive_partitions_count}`;
+      document.getElementById("gap1-cv").innerText = `${pb.load_variance_reduction_pct.toFixed(1)}%`;
+
+      document.getElementById("gap2-badge").innerText = `NDT-Guided HLPT`;
+      const baseWaste = DATA.ablation_table[0]["Idle Waste (s)"];
+      const propWaste = DATA.ablation_table[DATA.ablation_table.length - 1]["Idle Waste (s)"];
+      const wasteDrop = baseWaste > 0 ? ((baseWaste - propWaste) / baseWaste * 100).toFixed(1) : "0.0";
+      document.getElementById("gap3-badge").innerText = `${rg.speedup_x.toFixed(2)}× Combined`;
+      document.getElementById("gap3-waste").innerText = `${wasteDrop}% (${baseWaste.toFixed(1)}s → ${propWaste.toFixed(1)}s)`;
+
+      // Populate 6-way ablation table
+      const tbody = document.getElementById("ablation-tbody");
+      tbody.innerHTML = DATA.ablation_table.map((row, idx) => {
+        const isProp = row["Scenario"].includes("Proposed");
+        const isBase = idx === 0;
+        const rowCls = isProp
+          ? "bg-emerald-950/35 text-emerald-200 font-bold"
+          : (isBase ? "bg-amber-950/15 text-slate-200" : "hover:bg-slate-900/50 text-slate-300");
+        const dropVal = row["Straggler Reduction (%)"];
+        const dropCls = dropVal > 50 ? "text-emerald-400 font-bold" : (dropVal < 0 ? "text-rose-400" : "text-slate-400");
+        return `
+          <tr class="${rowCls}">
+            <td class="py-2.5 px-3 font-sans ${isProp ? 'text-emerald-300 font-extrabold' : 'font-semibold'}">${row["Scenario"]}</td>
+            <td class="py-2.5 px-2 text-right">${row["Total Partitions"]}</td>
+            <td class="py-2.5 px-2 text-right ${isProp ? 'text-emerald-400' : ''}">${row["Makespan (s)"].toFixed(2)}</td>
+            <td class="py-2.5 px-2 text-right ${isProp ? 'text-emerald-400' : ''}">${row["Speedup"].toFixed(2)}×</td>
+            <td class="py-2.5 px-2 text-right ${isBase ? 'text-rose-400' : (isProp ? 'text-cyan-300' : '')}">${row["Straggler Latency (s)"].toFixed(2)}</td>
+            <td class="py-2.5 px-2 text-right ${dropCls}">${dropVal >= 0 ? '−' + dropVal.toFixed(1) : '+' + Math.abs(dropVal).toFixed(1)}%</td>
+            <td class="py-2.5 px-2 text-right">${row["Cluster Utilization (%)"].toFixed(2)}%</td>
+            <td class="py-2.5 px-2 text-right">${row["Jain's Fairness"].toFixed(4)}</td>
+            <td class="py-2.5 px-2 text-right">${row["Idle Waste (s)"].toFixed(1)}s</td>
+            <td class="py-2.5 px-2 text-right">${row["Duration CV"].toFixed(3)}</td>
+            <td class="py-2.5 px-3 text-right text-slate-400">${(row["Overhead (ms)"] / 1000).toFixed(2)}s</td>
+          </tr>
+        `;
+      }).join("");
+
+      // Populate Gantt selectors
+      const scNames = Object.keys(DATA.gantt_logs);
+      const selTop = document.getElementById("gantt-select-top");
+      const selBot = document.getElementById("gantt-select-bot");
+      selTop.innerHTML = scNames.map((n, i) => `<option value="${n}" ${i === 0 ? 'selected' : ''}>${n}</option>`).join("");
+      selBot.innerHTML = scNames.map((n, i) => `<option value="${n}" ${i === scNames.length - 1 ? 'selected' : ''}>${n}</option>`).join("");
+      renderComparativeGantt();
+
+      // Hydrate ML Studio
+      const ml = DATA.ml_study;
+      document.getElementById("ml-model-badge").innerText = `Best Model: ${ml.selected_model} (R² = ${ml.metrics.R2})`;
+      document.getElementById("ml-models-list").innerHTML = (ml.model_comparison || []).map(m => {
+        const isBest = m.Model_Key === ml.selected_model;
+        return `
+          <div class="p-3 rounded-xl ${isBest ? 'bg-emerald-950/30 border border-emerald-500/40' : 'bg-slate-950 border border-slate-800'}">
+            <div class="flex items-center justify-between">
+              <span class="font-bold ${isBest ? 'text-emerald-300' : 'text-slate-200'}">${m.Model}</span>
+              ${isBest ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">SELECTED</span>' : ''}
+            </div>
+            <div class="grid grid-cols-3 gap-2 mt-2 font-mono text-[11px] text-slate-400">
+              <div>R²: <b class="text-white">${m.R2.toFixed(4)}</b></div>
+              <div>CV-R²: <b class="text-emerald-400">${m.CV_R2.toFixed(4)}</b></div>
+              <div>MAE: <b class="text-blue-400">${m.MAE_ms.toFixed(0)}ms</b></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const feats = Object.entries(ml.feature_importances || {}).sort((a, b) => b[1] - a[1]);
+      document.getElementById("ml-features-list").innerHTML = feats.map(([k, v]) => `
+        <div>
+          <div class="flex justify-between text-slate-300 font-mono mb-0.5">
+            <span>${k}</span><span class="text-emerald-400">${(v * 100).toFixed(1)}%</span>
+          </div>
+          <div class="w-full bg-slate-800 rounded-full h-1.5">
+            <div class="bg-gradient-to-r from-blue-500 to-emerald-400 h-1.5 rounded-full" style="width:${Math.min(100, v * 100)}%"></div>
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("sens-tbody").innerHTML = (ml.sampling_sensitivity || []).map(s => `
+        <tr class="${s.sampling_pct === 5 ? 'bg-emerald-950/25 text-emerald-200 font-bold' : 'text-slate-300'}">
+          <td class="py-2.5 px-4">${s.sampling_pct}% ${s.sampling_pct === 5 ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">SELECTED</span>' : ''}</td>
+          <td class="py-2.5 px-4 text-right">${s.extraction_time_ms.toFixed(1)} ms</td>
+          <td class="py-2.5 px-4 text-right text-emerald-400">${s.R2.toFixed(4)}</td>
+          <td class="py-2.5 px-4 text-right text-cyan-400">${s.CV_R2.toFixed(4)}</td>
+          <td class="py-2.5 px-4 text-right">${s.MAE_ms.toFixed(1)}</td>
+          <td class="py-2.5 px-4 text-right">${s.RMSE_ms.toFixed(1)}</td>
+          <td class="py-2.5 px-4 text-right">${s.MAPE_pct.toFixed(2)}%</td>
+        </tr>
+      `).join("");
+
+      // Hydrate Coverage Stats
+      document.getElementById("cov-chrom-label").innerText = `${ds.chrom}:0–${ds.region_length_bp.toLocaleString()} bp`;
+      document.getElementById("coverage-stats-grid").innerHTML = `
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800"><div class="text-slate-500 text-[10px]">Mean Depth</div><div class="text-base font-bold text-cyan-400">${ds.mean_depth_x}×</div></div>
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800"><div class="text-slate-500 text-[10px]">Peak Hotspot Depth</div><div class="text-base font-bold text-rose-400">${ds.max_depth_x}×</div></div>
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800"><div class="text-slate-500 text-[10px]">Bases ≥ 30×</div><div class="text-base font-bold text-emerald-400">${ds.pct_bases_ge_30x}%</div></div>
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800"><div class="text-slate-500 text-[10px]">Reference Sweep Time</div><div class="text-base font-bold text-blue-400">${ds.sequential_ref_time_s}s</div></div>
+      `;
+
+      // Hydrate Real BAM & Multi-Scale
+      document.getElementById("real-bam-tbody").innerHTML = (DATA.real_world_bam || []).map(r => `
+        <tr class="text-slate-200">
+          <td class="py-2.5 px-3 font-sans font-bold text-emerald-300">${r.dataset}</td>
+          <td class="py-2.5 px-3 text-right">${Number(r.total_alignments).toLocaleString()}</td>
+          <td class="py-2.5 px-3 text-right">${r.static_blocks} → <span class="text-emerald-400">${r.adaptive_blocks}</span></td>
+          <td class="py-2.5 px-3 text-right text-rose-400">${r.static_fifo_makespan_s}s</td>
+          <td class="py-2.5 px-3 text-right text-emerald-400 font-bold">${r.adaptive_hlpt_makespan_s}s</td>
+          <td class="py-2.5 px-3 text-right text-emerald-400 font-bold">+${r.speedup_pct}%</td>
+          <td class="py-2.5 px-3 text-right text-cyan-400 font-bold">−${r.straggler_drop_pct}%</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("multiscale-tbody").innerHTML = (DATA.multiscale_scaling || []).map(r => `
+        <tr class="hover:bg-slate-900/50 text-slate-300">
+          <td class="py-2.5 px-3 font-sans font-semibold text-white">${r.scale}</td>
+          <td class="py-2.5 px-2 text-right">${r.size_gb}</td>
+          <td class="py-2.5 px-2 text-right">${Number(r.reads).toLocaleString()}</td>
+          <td class="py-2.5 px-2 text-right text-amber-400">${r.sample_time_s}s</td>
+          <td class="py-2.5 px-2 text-right">${r.static_parts} → ${r.adapt_parts}</td>
+          <td class="py-2.5 px-2 text-right text-rose-400">${r.static_makespan_s}s</td>
+          <td class="py-2.5 px-2 text-right text-emerald-400 font-bold">${r.adapt_makespan_s}s</td>
+          <td class="py-2.5 px-2 text-right text-emerald-400 font-bold">+${r.speedup_pct}%</td>
+          <td class="py-2.5 px-3 text-right text-xs font-sans text-blue-300">${r.status}</td>
+        </tr>
+      `).join("");
+
+      // Populate Publication Figures Gallery
+      document.getElementById("figures-gallery").innerHTML = FIGURES.map(f => `
+        <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden hover:border-emerald-500/50 transition cursor-pointer group" onclick="openLightbox('${f.title}', '${f.path}')">
+          <div class="p-2.5 border-b border-slate-800 flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-200 group-hover:text-emerald-300">${f.title}</span>
+            <span class="text-[10px] text-slate-500 font-mono">300 DPI ↗</span>
+          </div>
+          <div class="bg-white p-2 h-44 flex items-center justify-center">
+            <img src="${f.path}?v=${Date.now()}" alt="${f.title}" class="max-h-full max-w-full object-contain group-hover:scale-[1.02] transition-transform" />
+          </div>
+        </div>
+      `).join("");
+
+      runLiveMLPredict();
     }
 
-    function startSimulation(mode) {
-      resetSimulation();
-      
-      const isBaseline = (mode === "baseline");
-      const targetMakespan = isBaseline ? 51.57 : 45.27;
-      const totalPartitions = isBaseline ? 50 : 89;
+    // ==================== HIGH-DPI COMPARATIVE GANTT ====================
+    function renderComparativeGantt() {
+      if (!DATA) return;
+      const topName = document.getElementById("gantt-select-top").value;
+      const botName = document.getElementById("gantt-select-bot").value;
+      const topTasks = DATA.gantt_logs[topName] || [];
+      const botTasks = DATA.gantt_logs[botName] || [];
 
-      document.getElementById("sim-policy").innerText = isBaseline ? "Baseline (Static + FIFO)" : "Proposed (Adaptive + HLPT)";
+      const maxTime = Math.max(
+        ...topTasks.map(t => t.finish_s),
+        ...botTasks.map(t => t.finish_s),
+        10
+      ) * 1.04;
 
-      logSim(`🚀 Dispatched MapReduce job with ${totalPartitions} partitions under ${isBaseline ? "STATIC + FIFO" : "ADAPTIVE + HLPT"} scheduling.`);
-      if (isBaseline) {
-        logSim(`⚠️ STATIC SKEW ALERT: Massive 1Mbp hotspot block blindly assigned to Node 4 (0.6x slow worker)!`, "text-amber-400 font-bold");
-        logSim(`🐢 Expect severe straggler delay on Node 4...`, "text-red-400");
-      } else {
-        logSim(`⚡ ML-GUIDED SPLIT: Hotspot regions divided into balanced sub-blocks and scheduled via HLPT!`, "text-emerald-400 font-bold");
-        logSim(`✓ Node 1 & Node 2 (Fast) actively processing heaviest sub-partitions first.`, "text-emerald-300 font-semibold");
-      }
+      const topDetail = DATA.scenario_details.find(s => s.scenario === topName);
+      const botDetail = DATA.scenario_details.find(s => s.scenario === botName);
+      document.getElementById("gantt-top-label").innerText = topName;
+      document.getElementById("gantt-top-stats").innerText = topDetail
+        ? `Makespan: ${topDetail.makespan_sec.toFixed(2)}s | Straggler: ${(topDetail.straggler_duration_ms/1000).toFixed(2)}s | Util: ${topDetail.cluster_utilization_pct}%`
+        : "";
+      document.getElementById("gantt-bot-label").innerText = botName;
+      document.getElementById("gantt-bot-stats").innerText = botDetail
+        ? `Makespan: ${botDetail.makespan_sec.toFixed(2)}s | Straggler: ${(botDetail.straggler_duration_ms/1000).toFixed(2)}s | Util: ${botDetail.cluster_utilization_pct}%`
+        : "";
 
-      // We animate over ~50 ticks (approx 4.5 seconds of user watching time)
-      const totalTicks = 55;
-      let tick = 0;
-      const clockStep = targetMakespan / totalTicks;
-
-      simTimer = setInterval(() => {
-        tick++;
-        simClock = Math.min(targetMakespan, tick * clockStep);
-        document.getElementById("sim-clock").innerText = simClock.toFixed(1) + " s";
-
-        const progressFraction = tick / totalTicks;
-        const completedParts = Math.min(totalPartitions, Math.round(progressFraction * totalPartitions));
-        document.getElementById("sim-progress").innerText = `${completedParts} / ${totalPartitions}`;
-
-        // Individual worker timelines
-        if (isBaseline) {
-          // Node 1 (Fast) finishes early at ~38s and sits idle
-          const w1Prog = Math.min(100, (simClock / 38.0) * 100);
-          document.getElementById("w1-bar").style.width = w1Prog + "%";
-          document.getElementById("w1-busy").innerText = Math.min(38.0, simClock).toFixed(1) + "s";
-          document.getElementById("w1-done").innerText = Math.round((w1Prog / 100) * 18);
-          document.getElementById("w1-task").innerHTML = simClock < 38.0 ? `<span class="text-blue-400 font-bold">Computing static split</span>` : `<span class="text-slate-500">IDLE (Waiting for Node 4)</span>`;
-
-          // Node 2 (Med 1) finishes at ~41s
-          const w2Prog = Math.min(100, (simClock / 41.0) * 100);
-          document.getElementById("w2-bar").style.width = w2Prog + "%";
-          document.getElementById("w2-busy").innerText = Math.min(41.0, simClock).toFixed(1) + "s";
-          document.getElementById("w2-done").innerText = Math.round((w2Prog / 100) * 13);
-          document.getElementById("w2-task").innerHTML = simClock < 41.0 ? `<span class="text-blue-400 font-bold">Computing static split</span>` : `<span class="text-slate-500">IDLE (Waiting for Node 4)</span>`;
-
-          // Node 3 (Med 2) finishes at ~43s
-          const w3Prog = Math.min(100, (simClock / 43.0) * 100);
-          document.getElementById("w3-bar").style.width = w3Prog + "%";
-          document.getElementById("w3-busy").innerText = Math.min(43.0, simClock).toFixed(1) + "s";
-          document.getElementById("w3-done").innerText = Math.round((w3Prog / 100) * 11);
-          document.getElementById("w3-task").innerHTML = simClock < 43.0 ? `<span class="text-blue-400 font-bold">Computing static split</span>` : `<span class="text-slate-500">IDLE (Waiting for Node 4)</span>`;
-
-          // Node 4 (Slow / Straggler) stuck computing the giant hotspot block until 51.57s!
-          const w4Prog = Math.min(100, (simClock / 51.57) * 100);
-          document.getElementById("w4-bar").style.width = w4Prog + "%";
-          document.getElementById("w4-busy").innerText = simClock.toFixed(1) + "s";
-          document.getElementById("w4-done").innerText = Math.round((w4Prog / 100) * 8);
-          document.getElementById("w4-task").innerHTML = `<span class="text-red-400 font-bold animate-pulse">STRAGGLER: Hotspot block (3373ms)</span>`;
-        } else {
-          // PROPOSED: All nodes finish concurrently around 45.27s!
-          // Node 1 (Fast) handles 38 tasks, finishes at 45.1s
-          const w1Prog = Math.min(100, (simClock / 45.1) * 100);
-          document.getElementById("w1-bar").style.width = w1Prog + "%";
-          document.getElementById("w1-busy").innerText = Math.min(45.1, simClock).toFixed(1) + "s";
-          document.getElementById("w1-done").innerText = Math.round((w1Prog / 100) * 36);
-          document.getElementById("w1-task").innerHTML = `<span class="text-emerald-400 font-bold">HLPT heavy task [Fast Node]</span>`;
-
-          // Node 2 (Med 1) handles 24 tasks, finishes at 44.8s
-          const w2Prog = Math.min(100, (simClock / 44.8) * 100);
-          document.getElementById("w2-bar").style.width = w2Prog + "%";
-          document.getElementById("w2-busy").innerText = Math.min(44.8, simClock).toFixed(1) + "s";
-          document.getElementById("w2-done").innerText = Math.round((w2Prog / 100) * 23);
-          document.getElementById("w2-task").innerHTML = `<span class="text-emerald-400 font-bold">Computing adaptive sub-block</span>`;
-
-          // Node 3 (Med 2) handles 20 tasks, finishes at 45.0s
-          const w3Prog = Math.min(100, (simClock / 45.0) * 100);
-          document.getElementById("w3-bar").style.width = w3Prog + "%";
-          document.getElementById("w3-busy").innerText = Math.min(45.0, simClock).toFixed(1) + "s";
-          document.getElementById("w3-done").innerText = Math.round((w3Prog / 100) * 19);
-          document.getElementById("w3-task").innerHTML = `<span class="text-emerald-400 font-bold">Computing adaptive sub-block</span>`;
-
-          // Node 4 (Slow) handles only 11 small sub-tasks, finishes gracefully at 45.27s with zero straggler penalty!
-          const w4Prog = Math.min(100, (simClock / 45.27) * 100);
-          document.getElementById("w4-bar").style.width = w4Prog + "%";
-          document.getElementById("w4-busy").innerText = Math.min(45.27, simClock).toFixed(1) + "s";
-          document.getElementById("w4-done").innerText = Math.round((w4Prog / 100) * 11);
-          document.getElementById("w4-task").innerHTML = `<span class="text-emerald-400 font-bold">Computing small sub-block (No Straggler!)</span>`;
-        }
-
-        if (tick >= totalTicks || simClock >= targetMakespan) {
-          clearInterval(simTimer);
-          simTimer = null;
-          document.getElementById("sim-clock").innerText = targetMakespan.toFixed(2) + " s";
-          document.getElementById("sim-progress").innerText = `${totalPartitions} / ${totalPartitions}`;
-
-          workers.forEach(w => {
-            document.getElementById(`${w.id}-bar`).style.width = "100%";
-            document.getElementById(`${w.id}-task`).innerText = "Done";
-          });
-
-          if (isBaseline) {
-            logSim(`🛑 [FINISHED] Baseline Job Makespan: 51.57s (SLOW).`, "text-red-400 font-bold text-sm");
-            logSim(`🐢 Node 4 stalled cluster for 50.50s as a straggler! Node 1 sat idle for 13.5s.`, "text-amber-400");
-          } else {
-            logSim(`🏆 [FINISHED] Proposed Job Makespan: 45.27s (WINNER: 12.23% FASTER!).`, "text-emerald-400 font-bold text-sm");
-            logSim(`✓ High cluster utilization (98.82%). Straggler eliminated completely!`, "text-emerald-300 font-semibold");
-          }
-        }
-      }, 80);
+      GANTT_HITBOXES.top = drawSingleGantt("gantt-canvas-top", topTasks, maxTime, REPLAY_TIME_S);
+      GANTT_HITBOXES.bot = drawSingleGantt("gantt-canvas-bot", botTasks, maxTime, REPLAY_TIME_S);
     }
 
-    // Live ML Studio Handler
-    function updateMLStudio() {
-      const depth = parseFloat(document.getElementById("slider-depth").value);
-      const reads = parseFloat(document.getElementById("slider-reads").value);
-      const cigar = parseFloat(document.getElementById("slider-cigar").value);
-      const gc = parseFloat(document.getElementById("slider-gc").value);
-
-      document.getElementById("slider-depth-val").innerText = depth.toFixed(1) + "x";
-      document.getElementById("slider-reads-val").innerText = reads.toLocaleString();
-      document.getElementById("slider-cigar-val").innerText = cigar.toFixed(2);
-      document.getElementById("slider-gc-val").innerText = gc + "%";
-
-      const ms = Math.round(5.0 + (0.075 * reads) + (120.0 * cigar * 1.1) + (8.5 * depth));
-      document.getElementById("ml-out-time").innerText = ms.toLocaleString() + " ms";
-
-      const pill = document.getElementById("ml-out-pill");
-      const act = document.getElementById("ml-out-action");
-
-      if (ms > 3500) {
-        pill.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30";
-        pill.innerText = "Severe Hotspot";
-        act.innerText = "Adaptive Partitioning: Subdivide into 4 sub-blocks";
-      } else if (ms > 2000) {
-        pill.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30";
-        pill.innerText = "Moderate Skew";
-        act.innerText = "Adaptive Partitioning: Subdivide into 2 sub-blocks";
-      } else {
-        pill.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
-        pill.innerText = "Low Workload";
-        act.innerText = "Standard 100kbp Partition (No split needed)";
-      }
-    }
-
-    // HTML5 Canvas Genome Browser
-    function drawBrowserChart() {
-      const c = document.getElementById("browser-canvas");
-      if (!c) return;
-      const ctx = c.getContext("2d");
-      const w = c.width = c.parentElement.clientWidth;
-      const h = c.height = c.parentElement.clientHeight;
-
+    function drawSingleGantt(canvasId, tasks, maxTime, clipTimeS) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return [];
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = Math.max(300, rect.width);
+      const h = Math.max(150, rect.height);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, w, h);
+
+      const workers = ["worker_node_1", "worker_node_2", "worker_node_3", "worker_node_4"];
+      const labels = ["Node 1 (1.8×)", "Node 2 (1.2×)", "Node 3 (1.0×)", "Node 4 (0.6×)"];
+      const padL = 96, padR = 16, padT = 10, padB = 24;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const rowH = plotH / workers.length;
+
+      // Grid lines
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 6; i++) {
+        const x = padL + (i / 6) * plotW;
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, h - padB); ctx.stroke();
+        ctx.fillStyle = "#64748b";
+        ctx.font = "10px monospace";
+        ctx.fillText(((i / 6) * maxTime).toFixed(0) + "s", x - 10, h - 7);
+      }
+
+      // Worker row labels
+      workers.forEach((wk, i) => {
+        const y = padT + i * rowH + rowH / 2 + 4;
+        ctx.fillStyle = i === 3 ? "#fda4af" : (i === 0 ? "#6ee7b7" : "#cbd5e1");
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillText(labels[i], 6, y);
+      });
+
+      const hitboxes = [];
+      tasks.forEach(t => {
+        const row = workers.indexOf(t.worker);
+        if (row < 0) return;
+        const start = t.start_s;
+        let finish = t.finish_s;
+        if (clipTimeS !== null) {
+          if (start >= clipTimeS) return;
+          finish = Math.min(finish, clipTimeS);
+        }
+        const x = padL + (start / maxTime) * plotW;
+        const bw = Math.max(1.5, ((finish - start) / maxTime) * plotW);
+        const y = padT + row * rowH + 5;
+        const bh = rowH - 10;
+
+        let color = "#0ea5e9";
+        if (t.was_split) color = "#10b981";
+        else if (t.mean_depth > 80) color = "#f43f5e";
+
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, bw, bh);
+        ctx.strokeStyle = "#020617";
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(x, y, bw, bh);
+
+        hitboxes.push({ x, y, w: bw, h: bh, task: t });
+      });
+
+      if (clipTimeS !== null) {
+        const cx = padL + (clipTimeS / maxTime) * plotW;
+        ctx.strokeStyle = "#22d3ee";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, h - padB); ctx.stroke();
+      }
+      return hitboxes;
+    }
+
+    function toggleGanttReplay() {
+      if (!DATA) return;
+      const btn = document.getElementById("btn-replay");
+      if (REPLAY_TIMER) {
+        clearInterval(REPLAY_TIMER);
+        REPLAY_TIMER = null;
+        REPLAY_TIME_S = null;
+        btn.innerText = "▶ Replay Execution";
+        document.getElementById("replay-clock").innerText = "Timeline: Complete";
+        renderComparativeGantt();
+        return;
+      }
+      const topName = document.getElementById("gantt-select-top").value;
+      const botName = document.getElementById("gantt-select-bot").value;
+      const maxT = Math.max(
+        ...(DATA.gantt_logs[topName] || []).map(t => t.finish_s),
+        ...(DATA.gantt_logs[botName] || []).map(t => t.finish_s),
+        10
+      );
+      REPLAY_TIME_S = 0;
+      btn.innerText = "⏹ Stop Replay";
+      REPLAY_TIMER = setInterval(() => {
+        REPLAY_TIME_S += maxT / 80;
+        if (REPLAY_TIME_S >= maxT) {
+          clearInterval(REPLAY_TIMER);
+          REPLAY_TIMER = null;
+          REPLAY_TIME_S = null;
+          btn.innerText = "▶ Replay Execution";
+          document.getElementById("replay-clock").innerText = `Timeline: Complete (${maxT.toFixed(1)}s)`;
+        } else {
+          document.getElementById("replay-clock").innerText = `Elapsed: ${REPLAY_TIME_S.toFixed(1)}s / ${maxT.toFixed(1)}s`;
+        }
+        renderComparativeGantt();
+      }, 45);
+    }
+
+    // Tooltip handlers for Gantt canvases
+    ['top', 'bot'].forEach(key => {
+      const canvas = document.getElementById(`gantt-canvas-${key}`);
+      canvas.addEventListener("mousemove", e => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const hit = (GANTT_HITBOXES[key] || []).find(b => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
+        const tip = document.getElementById("global-tooltip");
+        if (hit) {
+          const t = hit.task;
+          tip.style.display = "block";
+          tip.style.left = (e.clientX + 14) + "px";
+          tip.style.top = (e.clientY - 12) + "px";
+          tip.innerHTML = `
+            <div class="font-bold text-cyan-300">${t.id} (${t.worker})</div>
+            <div>Region: ${(t.bp_start/1e6).toFixed(2)}–${(t.bp_end/1e6).toFixed(2)} Mbp</div>
+            <div>Depth: <b class="${t.mean_depth > 80 ? 'text-rose-400' : 'text-emerald-400'}">${t.mean_depth}×</b> | Split: ${t.was_split ? 'Yes' : 'No'}</div>
+            <div>Window: ${t.start_s.toFixed(2)}s → ${t.finish_s.toFixed(2)}s (${t.dur_s.toFixed(2)}s)</div>
+          `;
+        } else {
+          tip.style.display = "none";
+        }
+      });
+      canvas.addEventListener("mouseleave", () => { document.getElementById("global-tooltip").style.display = "none"; });
+    });
+
+    // ==================== LIVE WHAT-IF LAB ====================
+    function applyPreset(kind) {
+      if (kind === 'extreme') {
+        document.getElementById("lab-skew").value = 8.5;
+        document.getElementById("cap1").value = 2.4;
+        document.getElementById("cap2").value = 1.4;
+        document.getElementById("cap3").value = 0.9;
+        document.getElementById("cap4").value = 0.3;
+      } else if (kind === 'homogeneous') {
+        document.getElementById("lab-skew").value = 5.0;
+        document.getElementById("cap1").value = 1.0;
+        document.getElementById("cap2").value = 1.0;
+        document.getElementById("cap3").value = 1.0;
+        document.getElementById("cap4").value = 1.0;
+      } else {
+        document.getElementById("lab-skew").value = 5.0;
+        document.getElementById("cap1").value = 1.8;
+        document.getElementById("cap2").value = 1.2;
+        document.getElementById("cap3").value = 1.0;
+        document.getElementById("cap4").value = 0.6;
+      }
+      ['lab-skew', 'cap1', 'cap2', 'cap3', 'cap4'].forEach(id => document.getElementById(id).dispatchEvent(new Event('input')));
+      runWhatIfLab();
+    }
+
+    async function runWhatIfLab() {
+      const btn = document.getElementById("btn-run-whatif");
+      btn.innerText = "⏳ Running Python Simulation...";
+      btn.disabled = true;
+
+      const payload = {
+        skew_multiplier: parseFloat(document.getElementById("lab-skew").value),
+        split_percentile: parseFloat(document.getElementById("lab-pct").value),
+        max_splits: parseInt(document.getElementById("lab-splits").value),
+        workers: [
+          { id: "worker_node_1", capacity_factor: parseFloat(document.getElementById("cap1").value), cores: 8 },
+          { id: "worker_node_2", capacity_factor: parseFloat(document.getElementById("cap2").value), cores: 4 },
+          { id: "worker_node_3", capacity_factor: parseFloat(document.getElementById("cap3").value), cores: 4 },
+          { id: "worker_node_4", capacity_factor: parseFloat(document.getElementById("cap4").value), cores: 2 }
+        ]
+      };
+
+      let result = null;
+      if (API_ONLINE) {
+        try {
+          const r = await fetch("/api/simulate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (r.ok) result = await r.json();
+        } catch (e) {}
+      }
+
+      btn.innerText = "⚡ Run Live 6-Way Simulation";
+      btn.disabled = false;
+
+      if (!result) {
+        alert("Start the local Python server (python start_web_server.py) to run live custom simulations.");
+        return;
+      }
+
+      document.getElementById("lab-results-wrap").classList.remove("hidden");
+      const base = result.ablation_table[0];
+      const prop = result.ablation_table[result.ablation_table.length - 1];
+      document.getElementById("lab-kpis").innerHTML = `
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800"><div class="text-[10px] text-slate-400">SPEEDUP</div><div class="text-xl font-extrabold font-mono text-emerald-400">${prop["Speedup"].toFixed(2)}×</div><div class="text-[11px] text-slate-400">${base["Makespan (s)"].toFixed(1)}s → ${prop["Makespan (s)"].toFixed(1)}s</div></div>
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800"><div class="text-[10px] text-slate-400">STRAGGLER DROP</div><div class="text-xl font-extrabold font-mono text-cyan-400">−${prop["Straggler Reduction (%)"].toFixed(1)}%</div><div class="text-[11px] text-slate-400">${base["Straggler Latency (s)"].toFixed(1)}s → ${prop["Straggler Latency (s)"].toFixed(1)}s</div></div>
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800"><div class="text-[10px] text-slate-400">UTILIZATION</div><div class="text-xl font-extrabold font-mono text-blue-400">${prop["Cluster Utilization (%)"].toFixed(1)}%</div><div class="text-[11px] text-slate-400">Baseline: ${base["Cluster Utilization (%)"].toFixed(1)}%</div></div>
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800"><div class="text-[10px] text-slate-400">JAIN'S FAIRNESS</div><div class="text-xl font-extrabold font-mono text-purple-400">${prop["Jain's Fairness"].toFixed(4)}</div><div class="text-[11px] text-slate-400">Baseline: ${base["Jain's Fairness"].toFixed(4)}</div></div>
+      `;
+
+      document.getElementById("lab-tbody").innerHTML = result.ablation_table.map(row => {
+        const isProp = row["Scenario"].includes("Proposed");
+        return `
+          <tr class="${isProp ? 'bg-emerald-950/35 text-emerald-200 font-bold' : 'text-slate-300'}">
+            <td class="py-2 px-3 font-sans">${row["Scenario"]}</td>
+            <td class="py-2 px-2 text-right">${row["Total Partitions"]}</td>
+            <td class="py-2 px-2 text-right">${row["Makespan (s)"].toFixed(2)}</td>
+            <td class="py-2 px-2 text-right text-emerald-400">${row["Speedup"].toFixed(2)}×</td>
+            <td class="py-2 px-2 text-right">${row["Straggler Latency (s)"].toFixed(2)}</td>
+            <td class="py-2 px-2 text-right">${row["Cluster Utilization (%)"].toFixed(2)}%</td>
+            <td class="py-2 px-3 text-right">${row["Jain's Fairness"].toFixed(4)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // ==================== LIVE ML STUDIO ====================
+    async function runLiveMLPredict() {
+      const reads = parseFloat(document.getElementById("ml-reads").value);
+      const depth = parseFloat(document.getElementById("ml-depth").value);
+      const cigar = parseFloat(document.getElementById("ml-cigar").value);
+      const gc = parseFloat(document.getElementById("ml-gc").value);
+
+      document.getElementById("ml-reads-v").innerText = reads.toLocaleString();
+      document.getElementById("ml-depth-v").innerText = depth.toFixed(1) + "×";
+      document.getElementById("ml-cigar-v").innerText = cigar.toFixed(3);
+      document.getElementById("ml-gc-v").innerText = gc + "%";
+
+      let ms = Math.round(5.0 + 0.08 * reads + 120.0 * cigar * 1.2 + 10.0);
+      let splits = ms < 2200 ? 1 : Math.min(4, Math.max(2, Math.ceil(ms / 1650)));
+      let severity = splits >= 4 ? "Severe Hotspot" : (splits >= 2 ? "Moderate Skew" : "Normal Workload");
+
+      if (API_ONLINE) {
+        try {
+          const r = await fetch("/api/predict", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sampled_read_count: reads,
+              estimated_mean_depth: depth,
+              cigar_mismatch_rate: cigar,
+              indel_frequency: cigar * 15,
+              mean_mapq: depth > 90 ? 38 : 55,
+              gc_content: gc / 100.0,
+              region_span: 100000
+            })
+          });
+          if (r.ok) {
+            const d = await r.json();
+            ms = Math.round(d.predicted_workload_ms);
+            splits = d.recommended_splits;
+            severity = d.severity;
+          }
+        } catch (e) {}
+      }
+
+      document.getElementById("ml-pred-ms").innerText = ms.toLocaleString() + " ms";
+      document.getElementById("ml-pred-action").innerText = splits > 1
+        ? `Adaptive Partitioner: Subdivide into ${splits} balanced sub-blocks (${Math.round(100/splits)} kbp each)`
+        : "Standard 100 kbp Partition (No split needed)";
+
+      const pill = document.getElementById("ml-pred-pill");
+      pill.innerText = severity;
+      pill.className = splits >= 4
+        ? "px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40"
+        : (splits >= 2
+          ? "px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40"
+          : "px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40");
+    }
+
+    function renderParityPlot() {
+      if (!DATA || !DATA.ml_study.parity_points) return;
+      const canvas = document.getElementById("parity-canvas");
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = Math.max(280, rect.width - 16), h = Math.max(180, rect.height - 16);
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const pts = DATA.ml_study.parity_points;
+      const maxV = Math.max(...pts.map(p => Math.max(p.actual_ms, p.predicted_ms))) * 1.08;
+      const padL = 52, padR = 16, padT = 14, padB = 26;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const toX = v => padL + (v / maxV) * pw;
+      const toY = v => padT + ph - (v / maxV) * ph;
+
+      ctx.strokeStyle = "#1e293b";
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (i / 4) * ph;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        ctx.fillStyle = "#64748b"; ctx.font = "10px monospace";
+        ctx.fillText(Math.round(maxV * (1 - i / 4)) + "ms", 4, y + 3);
+      }
+
+      // 1:1 Parity line
+      ctx.strokeStyle = "#f43f5e";
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(toX(0), toY(0)); ctx.lineTo(toX(maxV), toY(maxV)); ctx.stroke();
+      ctx.setLineDash([]);
+
+      pts.forEach(p => {
+        ctx.fillStyle = p.depth > 80 ? "#f43f5e" : "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(toX(p.actual_ms), toY(p.predicted_ms), 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.fillStyle = "#94a3b8"; ctx.font = "10px sans-serif";
+      ctx.fillText("Actual Execution Time (ms)", padL + pw / 2 - 55, h - 5);
+    }
+
+    // ==================== COVERAGE BROWSER ====================
+    function renderCoverageBrowser() {
+      if (!DATA || !DATA.coverage_track) return;
+      const canvas = document.getElementById("coverage-canvas");
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = Math.max(300, rect.width - 24), h = Math.max(200, rect.height - 24);
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const track = DATA.coverage_track;
+      const totalBp = DATA.dataset.region_length_bp;
+      const maxD = Math.max(...track.map(b => b.mean_depth), 180) * 1.12;
+      const padL = 44, padR = 14, padT = 14, padB = 26;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const toX = bp => padL + (bp / totalBp) * pw;
+      const toY = d => padT + ph - (d / maxD) * ph;
+
+      // Hotspot shading
+      (DATA.dataset.hotspots || []).forEach(([hs, he]) => {
+        ctx.fillStyle = "rgba(244, 63, 94, 0.14)";
+        ctx.fillRect(toX(hs), padT, toX(he) - toX(hs), ph);
+      });
+
+      // Adaptive split boundary lines
+      if (document.getElementById("toggle-adapt-lines").checked) {
+        const propName = Object.keys(DATA.gantt_logs).find(k => k.includes("Proposed"));
+        const propTasks = DATA.gantt_logs[propName] || [];
+        ctx.strokeStyle = "rgba(16, 185, 129, 0.35)";
+        ctx.lineWidth = 1;
+        propTasks.forEach(t => {
+          if (t.was_split) {
+            const x = toX(t.bp_start);
+            ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke();
+          }
+        });
+      }
 
       // Grid
       ctx.strokeStyle = "#1e293b";
-      for (let y = h - 25; y >= 20; y -= 40) {
-        ctx.beginPath();
-        ctx.moveTo(35, y);
-        ctx.lineTo(w, y);
-        ctx.stroke();
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (i / 4) * ph;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        ctx.fillStyle = "#64748b"; ctx.font = "10px monospace";
+        ctx.fillText(Math.round(maxD * (1 - i / 4)) + "×", 4, y + 3);
       }
 
-      const toX = bp => 35 + (bp / 5000000) * (w - 50);
-      const toY = depth => h - 30 - (depth / 200) * (h - 50);
+      // Area fill + line
+      ctx.beginPath();
+      ctx.moveTo(toX(track[0].bp_start), toY(0));
+      track.forEach(b => ctx.lineTo(toX((b.bp_start + b.bp_end) / 2), toY(b.mean_depth)));
+      ctx.lineTo(toX(track[track.length - 1].bp_end), toY(0));
+      ctx.closePath();
+      const grad = ctx.createLinearGradient(0, padT, 0, padT + ph);
+      grad.addColorStop(0, "rgba(56, 189, 248, 0.45)");
+      grad.addColorStop(1, "rgba(56, 189, 248, 0.02)");
+      ctx.fillStyle = grad;
+      ctx.fill();
 
-      // Hotspots
-      ctx.fillStyle = "rgba(239, 68, 68, 0.18)";
-      ctx.fillRect(toX(800000), 10, toX(1400000) - toX(800000), h - 40);
-      ctx.fillRect(toX(2500000), 10, toX(3100000) - toX(2500000), h - 40);
-      ctx.fillRect(toX(4200000), 10, toX(4600000) - toX(4200000), h - 40);
-
-      // Line
       ctx.beginPath();
       ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 2.2;
-      for (let bp = 0; bp <= 5000000; bp += 20000) {
-        let depth = 30 + Math.sin(bp / 100000) * 4;
-        if (bp >= 800000 && bp <= 1400000) depth = 150 + Math.sin(bp / 40000) * 15;
-        if (bp >= 2500000 && bp <= 3100000) depth = 120 + Math.sin(bp / 40000) * 10;
-        if (bp >= 4200000 && bp <= 4600000) depth = 180 + Math.sin(bp / 30000) * 18;
-
-        const x = toX(bp);
-        const y = toY(depth);
-        if (bp === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
+      ctx.lineWidth = 2;
+      track.forEach((b, i) => {
+        const x = toX((b.bp_start + b.bp_end) / 2), y = toY(b.mean_depth);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
       ctx.stroke();
 
-      // Labels
-      ctx.fillStyle = "#64748b";
-      ctx.font = "10px sans-serif";
-      ctx.fillText("0 bp", toX(0), h - 10);
-      ctx.fillText("2.5 Mbp", toX(2500000), h - 10);
-      ctx.fillText("5.0 Mbp", toX(4800000), h - 10);
-      ctx.fillText("180x", 5, toY(180));
-      ctx.fillText("120x", 5, toY(120));
-      ctx.fillText("30x", 5, toY(30));
+      // X labels
+      ctx.fillStyle = "#64748b"; ctx.font = "10px monospace";
+      for (let m = 0; m <= 5; m++) {
+        ctx.fillText(m + ".0 Mbp", toX(m * 1e6) - 16, h - 6);
+      }
     }
 
-    window.addEventListener("DOMContentLoaded", () => {
-      updateMLStudio();
-      setTimeout(drawBrowserChart, 250);
-    });
-    window.addEventListener("resize", drawBrowserChart);
-  </script>
+    // ==================== PAPER / LATEX / LIGHTBOX ====================
+    async function loadLatexPreview() {
+      const box = document.getElementById("latex-preview");
+      try {
+        const r = await fetch(API_ONLINE ? "/api/export/latex" : "results/paper_tables.tex", { cache: "no-store" });
+        if (r.ok) {
+          box.innerText = await r.text();
+          return;
+        }
+      } catch (e) {}
+      box.innerText = "% Run python run_pipeline.py to generate results/paper_tables.tex";
+    }
 
+    function copyLatex() {
+      navigator.clipboard.writeText(document.getElementById("latex-preview").innerText);
+      alert("LaTeX tables copied to clipboard!");
+    }
+
+    function copyCmd(txt) {
+      navigator.clipboard.writeText(txt);
+    }
+
+    function downloadCSV() {
+      if (!DATA) return;
+      const rows = DATA.ablation_table;
+      const cols = Object.keys(rows[0]);
+      const csv = [cols.join(","), ...rows.map(r => cols.map(c => `"${r[c]}"`).join(","))].join("\n");
+      const blob = new Blob([csv], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "benchmark_ablation_verified.csv";
+      a.click();
+    }
+
+    function openLightbox(title, path) {
+      document.getElementById("lightbox-title").innerText = title;
+      document.getElementById("lightbox-img").src = path + "?v=" + Date.now();
+      document.getElementById("lightbox-download").href = path;
+      document.getElementById("lightbox").classList.remove("hidden");
+    }
+
+    function closeLightbox() {
+      document.getElementById("lightbox").classList.add("hidden");
+    }
+
+    window.addEventListener("DOMContentLoaded", loadDashboardData);
+    window.addEventListener("resize", () => {
+      renderComparativeGantt();
+      renderParityPlot();
+      renderCoverageBrowser();
+    });
+  </script>
 </body>
 </html>
