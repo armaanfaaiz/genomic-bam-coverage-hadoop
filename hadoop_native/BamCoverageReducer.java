@@ -31,18 +31,34 @@ public class BamCoverageReducer extends Reducer<Text, LongWritable, Text, NullWr
             sumDelta += val.get();
         }
 
-        if (currentChrom != null && (!currentChrom.equals(chrom) || currentPos != pos)) {
-            if (currentDepth > 0 && runStartPos != -1) {
+        if (currentChrom == null) {
+            currentChrom = chrom;
+            currentPos = pos;
+            runStartPos = pos;
+            currentDepth = sumDelta;
+            return;
+        }
+
+        if (!currentChrom.equals(chrom)) {
+            if (currentDepth > 0 && runStartPos != -1 && currentPos > runStartPos) {
                 outText.set(currentChrom + "\t" + runStartPos + "\t" + currentPos + "\t" + currentDepth);
                 context.write(outText, NullWritable.get());
             }
-            if (!currentChrom.equals(chrom)) {
-                currentDepth = 0;
+            currentChrom = chrom;
+            currentPos = pos;
+            runStartPos = pos;
+            currentDepth = sumDelta;
+            return;
+        }
+
+        if (pos > currentPos) {
+            if (currentDepth > 0 && runStartPos != -1) {
+                outText.set(currentChrom + "\t" + runStartPos + "\t" + pos + "\t" + currentDepth);
+                context.write(outText, NullWritable.get());
             }
             runStartPos = pos;
         }
 
-        currentChrom = chrom;
         currentPos = pos;
         currentDepth += sumDelta;
     }

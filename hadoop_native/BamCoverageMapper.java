@@ -53,13 +53,14 @@ public class BamCoverageMapper extends Mapper<LongWritable, Text, Text, LongWrit
                 long startPos = currPos;
                 long endPos = currPos + len;
 
+                // Zero-pad 12-digit coordinates so Hadoop Text lexicographic sort matches numeric genomic order
                 // Emit +1 at start of alignment
-                outKey.set(chrom + "\t" + startPos);
+                outKey.set(String.format("%s\t%012d", chrom, startPos));
                 outVal.set(1L);
                 context.write(outKey, outVal);
 
                 // Emit -1 at end of alignment
-                outKey.set(chrom + "\t" + endPos);
+                outKey.set(String.format("%s\t%012d", chrom, endPos));
                 outVal.set(-1L);
                 context.write(outKey, outVal);
 

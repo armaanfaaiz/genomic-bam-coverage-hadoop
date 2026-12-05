@@ -1,5 +1,7 @@
-Scenario,Makespan (s),Speedup,Runtime Reduction (%),Straggler Duration (s),Straggler Reduction (%),Cluster Utilization (%),Duration CV,Total Partitions
-1. Baseline (Static + FIFO),51.455,1.0,0.0,50.379,0.0,88.98,1.0616,50
-2. Static + HLPT,45.472,1.13,11.63,39.511,21.57,98.13,0.9309,50
-3. Adaptive + FIFO,45.732,1.13,11.12,44.657,11.36,98.18,0.5586,89
-4. Proposed (Adaptive + HLPT),45.244,1.14,12.07,41.054,18.51,98.69,0.5632,89
+Scenario,Makespan (s),Speedup,Runtime Reduction (%),Straggler Latency (s),Straggler Reduction (%),Cluster Utilization (%),Jain's Fairness,Load Imbalance (LIF),Idle Waste (s),Duration CV,Overhead (ms),Total Partitions
+1. Baseline (Static + FIFO),157.81,1.0,0.0,50.417,0.0,81.15,0.9794,1.2323,119.014,1.3472,0.0,50
+2. Static + Round-Robin,190.789,0.83,-20.9,110.674,-119.52,71.25,0.9234,1.4035,219.405,1.249,0.0,50
+3. Static + LPT (Homogeneous),129.229,1.22,18.11,7.675,84.78,94.53,0.9994,1.0385,18.82,1.2846,2365.88,50
+4. Static + HLPT (ANODE-only),130.183,1.21,17.51,15.235,69.78,91.66,0.9973,1.0712,33.97,1.2199,2365.68,50
+5. Adaptive + FIFO (LPA-only),128.835,1.22,18.36,6.915,86.28,95.7,0.9995,1.0257,12.681,0.6922,2370.78,89
+6. Proposed (Adaptive + HLPT),126.381,1.25,19.92,2.281,95.47,97.09,0.9999,1.0106,5.204,0.7502,2371.21,89

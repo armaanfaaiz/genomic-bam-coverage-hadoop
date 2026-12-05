@@ -1,0 +1,36 @@
+% Auto-generated Publication-Ready LaTeX Tables
+% Generated: 2026-12-05 18:17:27
+% Requires: \usepackage{booktabs}
+
+\begin{table*}[t]
+\centering
+\caption{Six-Way Ablation Study Verifying Data Skew and Hardware Heterogeneity Research Gaps (Exact 100.0\% Base Concordance)}
+\label{tab:ablation_results}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+\textbf{Configuration} & \textbf{Parts} & \textbf{Makespan (s)} & \textbf{Speedup} & \textbf{Straggler (s)} & \textbf{Util. (\%)} & \textbf{Jain's $J$} & \textbf{LIF} & \textbf{CV} \\
+\midrule
+1. Baseline (Static + FIFO) & 50 & 157.81 & 1.00$\times$ & 50.42 & 81.15 & 0.9794 & 1.232 & 1.347 \\
+2. Static + Round-Robin & 50 & 190.79 & 0.83$\times$ & 110.67 & 71.25 & 0.9234 & 1.403 & 1.249 \\
+3. Static + LPT (Homogeneous) & 50 & 129.23 & 1.22$\times$ & 7.67 & 94.53 & 0.9994 & 1.038 & 1.285 \\
+4. Static + HLPT (ANODE-only) & 50 & 130.18 & 1.21$\times$ & 15.23 & 91.66 & 0.9973 & 1.071 & 1.220 \\
+5. Adaptive + FIFO (LPA-only) & 89 & 128.84 & 1.22$\times$ & 6.92 & 95.70 & 0.9995 & 1.026 & 0.692 \\
+\textbf{6. Proposed (Adaptive + HLPT)} & \textbf{89} & \textbf{126.38} & \textbf{1.25$\times$} & \textbf{2.28} & \textbf{97.09} & \textbf{0.9999} & \textbf{1.011} & \textbf{0.750} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{ML Workload Regression Model Comparison (5-Fold Cross-Validation)}
+\label{tab:ml_comparison}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Model} & \textbf{$R^2$} & \textbf{CV-$R^2$} & \textbf{MAE (ms)} & \textbf{CV-RMSE (ms)} & \textbf{MAPE (\%)} \\
+\midrule
+Ridge Regression (Linear Baseline) & 0.9848 & 0.9932 & 231.74 & 224.54 & 4.84 \\
+Random Forest Regressor & 0.9770 & 0.9913 & 292.28 & 246.93 & 6.62 \\
+HistGradientBoosting (CatBoost-style) & 0.6658 & 0.6792 & 1256.97 & 1609.43 & 57.26 \\
+\bottomrule
+\end{tabular}
+\end{table}

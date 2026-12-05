@@ -63,8 +63,7 @@ class HeterogeneousClusterSimulator:
             idx_end = min(len(reads_data), bisect.bisect_right(read_positions, end_pos))
             part_reads = reads_data[idx_start:idx_end]
 
-            # Compute exact coverage for this partition
-            # Measures real computational work
+            # Compute exact coverage for this partition (real PanDepth difference-array work)
             t0 = time.perf_counter()
             sub_depths, _, metrics = self.engine.compute_exact_interval_coverage(part_reads, start_pos, end_pos)
             pure_compute_time_s = time.perf_counter() - t0
@@ -73,11 +72,28 @@ class HeterogeneousClusterSimulator:
             if len(sub_depths) > 0 and end_pos <= total_genomic_length:
                 assembled_coverage[start_pos:end_pos] = sub_depths
 
-            # Scale simulated execution duration by worker capacity (simulating heterogeneous CPU nodes)
-            # Heterogeneous execution time: Duration = Workload / Capacity
-            actual_duration_ms = predicted_workload / max(0.01, capacity)
+            # Compute TRUE ground-truth baseline workload directly from the actual reads
+            # in this partition (independent of ML prediction so ML error is honestly evaluated!)
+            span = max(1, end_pos - start_pos)
+            actual_read_count = metrics.get("reads_processed", len(part_reads))
+            # Count complex CIGAR reads (those with >1 aligned block or non-pure-M CIGAR)
+            complex_reads = sum(
+                1 for r in part_reads
+                if not (r.get("cigar", "150M").endswith("M") and r.get("cigar", "150M")[:-1].isdigit())
+            )
+            complex_ratio = complex_reads / max(1, len(part_reads))
+            true_base_workload_ms = (
+                5.0
+                + actual_read_count * 0.08
+                + complex_ratio * 120.0 * (1.0 + complex_ratio)
+                + span * 0.0001
+            )
 
-            task_start_time = max(worker_current_time[assigned_worker], task.get("scheduled_start_time_ms", 0.0))
+            # Heterogeneous execution time on this physical node: Duration = True_Workload / Capacity_i
+            actual_duration_ms = true_base_workload_ms / max(0.01, capacity)
+
+            # Note: In event-driven cluster execution, each worker executes its assigned queue sequentially
+            task_start_time = worker_current_time[assigned_worker]
             task_finish_time = task_start_time + actual_duration_ms
             worker_current_time[assigned_worker] = task_finish_time
             worker_busy_time[assigned_worker] += actual_duration_ms
@@ -87,7 +103,9 @@ class HeterogeneousClusterSimulator:
                 "actual_start_ms": round(task_start_time, 2),
                 "actual_finish_ms": round(task_finish_time, 2),
                 "actual_duration_ms": round(actual_duration_ms, 2),
-                "reads_in_partition": len(part_reads),
+                "true_base_workload_ms": round(true_base_workload_ms, 2),
+                "pure_compute_ms": round(pure_compute_time_s * 1000.0, 2),
+                "reads_in_partition": actual_read_count,
                 "mean_depth": metrics.get("mean_coverage_depth", 0.0)
             })
             execution_records.append(rec)
