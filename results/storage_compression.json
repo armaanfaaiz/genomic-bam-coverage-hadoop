@@ -1,0 +1,16 @@
+{
+  "bedgraph_intervals": 2312795,
+  "raw_bedgraph_bytes": 55783321,
+  "gzip_bedgraph_bytes": 13186296,
+  "parquet_snappy_bytes": 23000677,
+  "raw_bedgraph_mb": 53.199,
+  "gzip_bedgraph_mb": 12.575,
+  "parquet_snappy_mb": 21.935,
+  "parquet_vs_raw_ratio": 2.43,
+  "gzip_vs_raw_ratio": 4.23,
+  "rle_parquet_vs_perbase_ratio": 5.22,
+  "window_count_10kb": 500,
+  "parquet_file": "results/coverage_exact.parquet",
+  "gzip_file": "results/coverage_exact.bedgraph.gz",
+  "windows_tsv": "results/window_analytics_10kb.tsv"
+}

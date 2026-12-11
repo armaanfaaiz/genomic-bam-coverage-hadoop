@@ -8,10 +8,12 @@ import org.apache.hadoop.io.Text;
 import org.apache.hadoop.mapreduce.Job;
 import org.apache.hadoop.mapreduce.lib.input.FileInputFormat;
 import org.apache.hadoop.mapreduce.lib.output.FileOutputFormat;
+import org.apache.hadoop.mapreduce.lib.reduce.LongSumReducer;
 
 /**
  * Driver class for Distributed Exact BAM Coverage Computation on Hadoop.
- * Configured to work in conjunction with the Heterogeneity-Aware Scheduler.
+ * Integrates an associative LongSumReducer combiner, custom HeterogeneousBucketPartitioner,
+ * and single-pass PanDepth prefix-sum reducer for exact BedGraph output.
  */
 public class BamCoverageJob {
 
@@ -26,6 +28,9 @@ public class BamCoverageJob {
         job.setJarByClass(BamCoverageJob.class);
 
         job.setMapperClass(BamCoverageMapper.class);
+        // Associative delta summation combiner cuts intermediate network shuffle traffic
+        job.setCombinerClass(LongSumReducer.class);
+        job.setPartitionerClass(HeterogeneousBucketPartitioner.class);
         job.setReducerClass(BamCoverageReducer.class);
 
         job.setMapOutputKeyClass(Text.class);

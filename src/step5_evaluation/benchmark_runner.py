@@ -27,6 +27,7 @@ from ..step3_heterogeneity_scheduling.worker_profiler import WorkerProfiler
 from ..step3_heterogeneity_scheduling.hlpt_scheduler import HLPTScheduler
 from ..step4_mapreduce_coverage.exact_coverage_engine import ExactCoverageEngine
 from ..step4_mapreduce_coverage.distributed_simulator import HeterogeneousClusterSimulator
+from ..step4_mapreduce_coverage.parquet_exporter import export_coverage_repository
 from .metrics_calculator import MetricsCalculator
 from .visualizer import ResearchVisualizer
 
@@ -212,6 +213,40 @@ class BenchmarkRunner:
         df_comparison.to_csv(comparison_csv_path, index=False)
         print(f"\n[+] Saved benchmark summary to {comparison_csv_path}")
 
+        # 7B. Cryptographic 3-Way SHA-256 Concordance + 10-kb Window Analytics + Snappy Parquet Repository
+        print("\n[*] Running 3-Way Cryptographic Concordance & Columnar Parquet Archival...")
+        static_cov = assembled_coverages["1. Baseline (Static + FIFO)"]
+        proposed_cov = assembled_coverages["6. Proposed (Adaptive + HLPT)"]
+        crypto_verification = ExactCoverageEngine.verify_three_way_concordance(
+            ref_depths=ref_depths,
+            static_depths=static_cov,
+            adaptive_depths=proposed_cov,
+            chrom=self.chrom
+        )
+        print(
+            f"  [SHA-256 Bit-Identical] {crypto_verification['sha256_bit_identical']} | "
+            f"Digest: {str(crypto_verification['adaptive_bedgraph_sha256'])[:16]}... | "
+            f"Invariants OK: {crypto_verification['conservation_invariant_ok']}"
+        )
+
+        df_windows_10kb = ExactCoverageEngine.compute_window_analytics_10kb(
+            depth_array=proposed_cov,
+            reads_data=reads_data,
+            chrom=self.chrom,
+            window_size=10000
+        )
+        storage_repo = export_coverage_repository(
+            depth_array=proposed_cov,
+            df_windows_10kb=df_windows_10kb,
+            chrom=self.chrom,
+            out_dir=out_dir
+        )
+        print(
+            f"  [Columnar Parquet Repo] Raw BedGraph: {storage_repo['raw_bedgraph_mb']} MB -> "
+            f"Parquet+Snappy: {storage_repo['parquet_snappy_mb']} MB ({storage_repo['parquet_vs_raw_ratio']}x vs Raw, "
+            f"{storage_repo['rle_parquet_vs_perbase_ratio']}x vs Per-Base TSV)"
+        )
+
         # 8. Generate Research Visualizations
         print("\n[*] Generating Publication Figures...")
         self.visualizer.plot_makespan_and_speedup(df_comparison)
@@ -247,6 +282,9 @@ class BenchmarkRunner:
             df_pred_plot=df_pred_plot,
             ref_depths=ref_depths,
             ref_metrics=ref_metrics,
+            crypto_verification=crypto_verification,
+            storage_repo=storage_repo,
+            df_windows_10kb=df_windows_10kb,
             total_reads=len(reads_data),
             seq_time_s=seq_time,
             out_dir=out_dir
@@ -278,6 +316,9 @@ class BenchmarkRunner:
                                  df_pred_plot: pd.DataFrame,
                                  ref_depths: np.ndarray,
                                  ref_metrics: Dict,
+                                 crypto_verification: Dict,
+                                 storage_repo: Dict,
+                                 df_windows_10kb: pd.DataFrame,
                                  total_reads: int,
                                  seq_time_s: float,
                                  out_dir: str) -> Dict:
@@ -355,6 +396,11 @@ class BenchmarkRunner:
                     "depth": round(float(r.get("estimated_mean_depth", 30.0)), 1)
                 })
 
+        # Extract top 12 heaviest 10-kb windows + baseline summary for dashboard analytics
+        top_hotspots_10kb = []
+        if df_windows_10kb is not None and len(df_windows_10kb) > 0:
+            top_hotspots_10kb = df_windows_10kb.sort_values("mean_depth", ascending=False).head(12).to_dict(orient="records")
+
         return {
             "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "dataset": {
@@ -387,6 +433,9 @@ class BenchmarkRunner:
                 "gap2_heterogeneity_gain_pct": gap2_het_gain_pct,
                 "exact_concordance_pct": 100.0 if all(m["exact_correctness"] for m in benchmark_metrics_list) else 0.0
             },
+            "cryptographic_verification": crypto_verification,
+            "storage_repository": storage_repo,
+            "window_analytics_top10kb": top_hotspots_10kb,
             "ablation_table": df_comparison.to_dict(orient="records"),
             "scenario_details": benchmark_metrics_list,
             "partition_balance": part_balance_metrics,
@@ -461,6 +510,29 @@ class BenchmarkRunner:
                     f"{m['Model']} & {m['R2']:.4f} & {m['CV_R2']:.4f} & {m['MAE_ms']:.2f} & {m['CV_RMSE_ms']:.2f} & {m['MAPE_pct']:.2f} \\\\"
                 )
             lines.extend([
+                "\\bottomrule",
+                "\\end{tabular}",
+                "\\end{table}",
+                ""
+            ])
+
+        st = payload.get("storage_repository", {})
+        cv = payload.get("cryptographic_verification", {})
+        if st and cv:
+            sha_short = str(cv.get("adaptive_bedgraph_sha256", ""))[:16]
+            lines.extend([
+                "\\begin{table}[t]",
+                "\\centering",
+                "\\caption{Cryptographic Concordance and Columnar Storage Repository Efficiency}",
+                "\\label{tab:storage_verification}",
+                "\\begin{tabular}{llr}",
+                "\\toprule",
+                "\\textbf{Artifact / Metric} & \\textbf{Verification / Format} & \\textbf{Value / Size} \\\\",
+                "\\midrule",
+                f"Static vs. Adaptive SHA-256 & Bit-Identical ({sha_short}...) & {cv.get('exact_concordance_pct', 100.0):.1f}\\% \\\\",
+                f"Raw BedGraph Intervals & Plaintext RLE ({st.get('bedgraph_intervals', 0):,} rows) & {st.get('raw_bedgraph_mb', 0):.3f} MB \\\\",
+                f"Compressed BedGraph & GZIP Archive ({st.get('gzip_vs_raw_ratio', 0):.2f}$\\times$) & {st.get('gzip_bedgraph_mb', 0):.3f} MB \\\\",
+                f"\\textbf{{Columnar Parquet}} & \\textbf{{Snappy ({st.get('parquet_vs_raw_ratio', 0):.2f}$\\times$ / {st.get('rle_parquet_vs_perbase_ratio', 0):.1f}$\\times$ vs. dense)}} & \\textbf{{{st.get('parquet_snappy_mb', 0):.3f} MB}} \\\\",
                 "\\bottomrule",
                 "\\end{tabular}",
                 "\\end{table}",

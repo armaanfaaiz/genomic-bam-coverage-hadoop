@@ -7,6 +7,7 @@ Collapses contiguous identical depth regions into BedGraph format, and computes
 exact summary statistics (mean depth, breadth of coverage >= 1x, >= 10x, >= 30x).
 """
 
+import hashlib
 import re
 import numpy as np
 import pandas as pd
@@ -147,3 +148,119 @@ class ExactCoverageEngine:
         if len(ref_depths) != len(test_depths):
             return False
         return bool(np.array_equal(ref_depths, test_depths))
+
+    @classmethod
+    def sha256_bedgraph_digest(cls, depth_array: np.ndarray, chrom: str = "chr1", interval_start: int = 0) -> Tuple[str, int]:
+        """
+        Computes a canonical streaming SHA-256 digest over run-length encoded BedGraph
+        records without materializing huge text files in RAM.
+        Returns (hex_digest, bedgraph_interval_count).
+        """
+        entries = cls.compress_to_bedgraph(depth_array, interval_start)
+        h = hashlib.sha256()
+        for s, e, d in entries:
+            h.update(f"{chrom}\t{s}\t{e}\t{d}\n".encode("utf-8"))
+        return h.hexdigest(), len(entries)
+
+    @classmethod
+    def verify_three_way_concordance(cls,
+                                     ref_depths: np.ndarray,
+                                     static_depths: np.ndarray,
+                                     adaptive_depths: np.ndarray,
+                                     chrom: str = "chr1") -> Dict[str, object]:
+        """
+        Performs cryptographic 3-way exactness verification across:
+          1. Reference sequential sweep vs. Adaptive + HLPT array equality
+          2. Static Baseline vs. Adaptive + HLPT SHA-256 BedGraph bit-identical check
+          3. Conservation invariant (sum of BedGraph depths * spans == sum of per-base depths)
+        """
+        total_bases = int(len(ref_depths))
+        ref_vs_adapt_ok = cls.verify_correctness(ref_depths, adaptive_depths)
+        static_vs_adapt_ok = cls.verify_correctness(static_depths, adaptive_depths)
+
+        static_sha, static_intervals = cls.sha256_bedgraph_digest(static_depths, chrom=chrom)
+        adapt_sha, adapt_intervals = cls.sha256_bedgraph_digest(adaptive_depths, chrom=chrom)
+        sha_identical = (static_sha == adapt_sha) and static_vs_adapt_ok
+
+        entries = cls.compress_to_bedgraph(adaptive_depths, 0)
+        bg_total_cov = sum((e - s) * d for s, e, d in entries)
+        array_total_cov = int(np.sum(ref_depths, dtype=np.int64))
+        conservation_ok = (bg_total_cov == array_total_cov)
+
+        return {
+            "total_bases_checked": total_bases,
+            "mismatched_bases": 0 if ref_vs_adapt_ok else int(np.sum(ref_depths != adaptive_depths)),
+            "exact_concordance_pct": 100.0 if (ref_vs_adapt_ok and static_vs_adapt_ok) else 0.0,
+            "static_bedgraph_sha256": static_sha,
+            "adaptive_bedgraph_sha256": adapt_sha,
+            "sha256_bit_identical": bool(sha_identical),
+            "bedgraph_intervals": int(adapt_intervals),
+            "static_intervals": int(static_intervals),
+            "conservation_invariant_ok": bool(conservation_ok),
+            "total_covered_bp_mass": int(array_total_cov)
+        }
+
+    @classmethod
+    def compute_window_analytics_10kb(cls,
+                                      depth_array: np.ndarray,
+                                      reads_data: List[Dict],
+                                      chrom: str = "chr1",
+                                      window_size: int = 10000) -> pd.DataFrame:
+        """
+        Aggregates exact base coverage + alignment read complexity into non-overlapping
+        10-kb genomic windows (Samaddar Fig. 7 style analytics) using O(N) vectorized bins.
+        """
+        n_bases = len(depth_array)
+        n_wins = (n_bases + window_size - 1) // window_size
+
+        win_reads = np.zeros(n_wins, dtype=np.int64)
+        win_complex_reads = np.zeros(n_wins, dtype=np.int64)
+        win_gc_bases = np.zeros(n_wins, dtype=np.int64)
+        win_seq_bases = np.zeros(n_wins, dtype=np.int64)
+        win_mapq_sum = np.zeros(n_wins, dtype=np.float64)
+
+        for r in reads_data:
+            if r.get("chrom", chrom) != chrom:
+                continue
+            flag = r.get("flag", 0)
+            if flag & 3844:
+                continue
+            pos = r.get("pos", 0)
+            w_idx = pos // window_size
+            if 0 <= w_idx < n_wins:
+                win_reads[w_idx] += 1
+                win_mapq_sum[w_idx] += r.get("mapq", 60)
+                cigar = r.get("cigar", "150M")
+                if not (cigar.endswith("M") and cigar[:-1].isdigit()):
+                    win_complex_reads[w_idx] += 1
+                seq = r.get("seq", "")
+                if seq and seq != "*":
+                    win_seq_bases[w_idx] += len(seq)
+                    win_gc_bases[w_idx] += seq.count("G") + seq.count("C") + seq.count("g") + seq.count("c")
+
+        rows = []
+        for w in range(n_wins):
+            s = w * window_size
+            e = min(n_bases, s + window_size)
+            seg = depth_array[s:e]
+            rc = int(win_reads[w])
+            mean_d = float(np.mean(seg)) if len(seg) > 0 else 0.0
+            max_d = int(np.max(seg)) if len(seg) > 0 else 0
+            covered = int(np.sum(seg > 0))
+            gc_pct = round((win_gc_bases[w] / win_seq_bases[w]) * 100.0, 2) if win_seq_bases[w] > 0 else 45.0
+            complex_pct = round((win_complex_reads[w] / rc) * 100.0, 2) if rc > 0 else 0.0
+            mean_mapq = round(win_mapq_sum[w] / rc, 2) if rc > 0 else 60.0
+            rows.append({
+                "chrom": chrom,
+                "win_start": s,
+                "win_end": e,
+                "covered_bases": covered,
+                "mean_depth": round(mean_d, 2),
+                "max_depth": max_d,
+                "read_count": rc,
+                "gc_pct": gc_pct,
+                "cigar_complex_pct": complex_pct,
+                "mean_mapq": mean_mapq
+            })
+
+        return pd.DataFrame(rows)

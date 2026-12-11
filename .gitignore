@@ -47,6 +47,10 @@ wheels/
 *.egg
 MANIFEST
 
+# Large Generated Coverage Outputs (Regenerated via run_pipeline.py)
+results/coverage_exact.bedgraph
+results/coverage_exact.parquet
+
 # Virtual Environments
 venv/
 env/
