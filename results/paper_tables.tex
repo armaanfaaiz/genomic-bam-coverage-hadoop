@@ -1,5 +1,5 @@
 % Auto-generated Publication-Ready LaTeX Tables
-% Generated: 2026-12-11 23:44:15
+% Generated: 2026-12-12 00:11:01
 % Requires: \usepackage{booktabs}
 
 \begin{table*}[t]
@@ -12,10 +12,10 @@
 \midrule
 1. Baseline (Static + FIFO) & 50 & 157.81 & 1.00$\times$ & 50.42 & 81.15 & 0.9794 & 1.232 & 1.347 \\
 2. Static + Round-Robin & 50 & 190.79 & 0.83$\times$ & 110.67 & 71.25 & 0.9234 & 1.403 & 1.249 \\
-3. Static + LPT (Homogeneous) & 50 & 129.02 & 1.22$\times$ & 7.67 & 94.68 & 0.9994 & 1.038 & 1.285 \\
-4. Static + HLPT (ANODE-only) & 50 & 129.97 & 1.21$\times$ & 15.23 & 91.81 & 0.9973 & 1.071 & 1.220 \\
-5. Adaptive + FIFO (LPA-only) & 89 & 128.62 & 1.23$\times$ & 6.92 & 95.86 & 0.9995 & 1.026 & 0.692 \\
-\textbf{6. Proposed (Adaptive + HLPT)} & \textbf{89} & \textbf{126.17} & \textbf{1.25$\times$} & \textbf{2.28} & \textbf{97.26} & \textbf{0.9999} & \textbf{1.011} & \textbf{0.750} \\
+3. Static + LPT (Homogeneous) & 50 & 128.49 & 1.23$\times$ & 7.67 & 95.07 & 0.9994 & 1.038 & 1.285 \\
+4. Static + HLPT (ANODE-only) & 50 & 129.44 & 1.22$\times$ & 15.23 & 92.18 & 0.9973 & 1.071 & 1.220 \\
+5. Adaptive + FIFO (LPA-only) & 89 & 128.09 & 1.23$\times$ & 6.92 & 96.25 & 0.9995 & 1.026 & 0.692 \\
+\textbf{6. Proposed (Adaptive + HLPT)} & \textbf{89} & \textbf{125.64} & \textbf{1.26$\times$} & \textbf{2.28} & \textbf{97.67} & \textbf{0.9999} & \textbf{1.011} & \textbf{0.750} \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -37,13 +37,15 @@ HistGradientBoosting (CatBoost-style) & 0.6658 & 0.6792 & 1256.97 & 1609.43 & 57
 
 \begin{table}[t]
 \centering
-\caption{Cryptographic Concordance and Columnar Storage Repository Efficiency}
+\caption{Cryptographic Concordance, 18-Column Samaddar Conservation, Parallel MR, and Snappy Parquet Efficiency}
 \label{tab:storage_verification}
 \begin{tabular}{llr}
 \toprule
-\textbf{Artifact / Metric} & \textbf{Verification / Format} & \textbf{Value / Size} \\
+\textbf{Artifact / Verification Metric} & \textbf{Scope / Format} & \textbf{Measured Value} \\
 \midrule
 Static vs. Adaptive SHA-256 & Bit-Identical (f5e3070d844c6ae9...) & 100.0\% \\
+Samaddar Alg 3 Invariants & 4,999,330 Bases $\times$ 18 Cols & 100.00\% Valid \\
+Real OS Parallel MapReduce & Static 7.55s $\rightarrow$ Adaptive 7.52s & 1.00$\times$ (94.3\% drop) \\
 Raw BedGraph Intervals & Plaintext RLE (2,312,795 rows) & 53.199 MB \\
 Compressed BedGraph & GZIP Archive (4.23$\times$) & 12.575 MB \\
 \textbf{Columnar Parquet} & \textbf{Snappy (2.43$\times$ / 5.2$\times$ vs. dense)} & \textbf{21.935 MB} \\

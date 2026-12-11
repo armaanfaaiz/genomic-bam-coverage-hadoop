@@ -50,6 +50,8 @@ MANIFEST
 # Large Generated Coverage Outputs (Regenerated via run_pipeline.py)
 results/coverage_exact.bedgraph
 results/coverage_exact.parquet
+results/samaddar_18col_profile.tsv
+results/samaddar_18col_profile.parquet
 
 # Virtual Environments
 venv/

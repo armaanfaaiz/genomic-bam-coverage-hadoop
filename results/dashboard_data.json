@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-11 23:44:15",
+  "generated_at": "2026-12-12 00:11:01",
   "dataset": {
     "chrom": "chr1",
     "region_length_bp": 5000000,
     "total_reads": 2240000,
-    "sequential_ref_time_s": 21.0,
+    "sequential_ref_time_s": 16.263,
     "mean_depth_x": 66.22,
     "max_depth_x": 235,
     "pct_bases_ge_10x": 99.85,
@@ -61,17 +61,17 @@
   },
   "research_gap_verification": {
     "baseline_makespan_s": 157.81,
-    "proposed_makespan_s": 126.171,
-    "speedup_x": 1.25,
-    "runtime_reduction_pct": 20.05,
+    "proposed_makespan_s": 125.637,
+    "speedup_x": 1.26,
+    "runtime_reduction_pct": 20.39,
     "baseline_straggler_s": 50.417,
     "proposed_straggler_s": 2.281,
     "straggler_reduction_pct": 95.47,
     "baseline_utilization_pct": 81.15,
-    "proposed_utilization_pct": 97.26,
+    "proposed_utilization_pct": 97.67,
     "baseline_jains_fairness": 0.9794,
     "proposed_jains_fairness": 0.9999,
-    "gap1_skew_reduction_gain_pct": 18.49,
+    "gap1_skew_reduction_gain_pct": 18.83,
     "gap2_heterogeneity_gain_pct": -0.74,
     "exact_concordance_pct": 100.0
   },
@@ -102,6 +102,55 @@
     "parquet_file": "results/coverage_exact.parquet",
     "gzip_file": "results/coverage_exact.bedgraph.gz",
     "windows_tsv": "results/window_analytics_10kb.tsv"
+  },
+  "samaddar_18col_profile": {
+    "interval": "chr1:0-5000000",
+    "covered_bases": 4999330,
+    "columns_count": 18,
+    "invariants_valid": 4999330,
+    "invariants_pct": 100.0,
+    "mean_base_cov": 66.82,
+    "mean_gc_pct": 49.81,
+    "q30_share_pct": 99.11,
+    "total_indels": 2973441,
+    "rows": 250000,
+    "raw_tsv_mb": 15.085,
+    "parquet_snappy_mb": 2.687,
+    "compression_ratio": 5.61
+  },
+  "parallel_mr_ab": {
+    "workers_count": 4,
+    "static_mr": {
+      "wall_total_s": 7.55,
+      "map_wall_s": 6.345,
+      "reduce_wall_s": 1.204,
+      "worker_durations_ms": [
+        2180.11,
+        2459.61,
+        2024.96,
+        1752.55
+      ],
+      "worker_straggler_ms": 707.06,
+      "bedgraph_sha256": "f5e3070d844c6ae93241a268ff0731b4a7867f444292d79fc2ef339ddb1694c1",
+      "merged_intervals": 2312795
+    },
+    "adaptive_mr": {
+      "wall_total_s": 7.517,
+      "map_wall_s": 6.374,
+      "reduce_wall_s": 1.143,
+      "worker_durations_ms": [
+        2143.33,
+        2103.65,
+        2142.12,
+        2143.94
+      ],
+      "worker_straggler_ms": 40.29,
+      "bedgraph_sha256": "f5e3070d844c6ae93241a268ff0731b4a7867f444292d79fc2ef339ddb1694c1",
+      "merged_intervals": 2312795
+    },
+    "real_mr_speedup_x": 1.004,
+    "real_mr_straggler_drop_pct": 94.3,
+    "mr_sha256_bit_identical": true
   },
   "window_analytics_top10kb": [
     {
@@ -282,62 +331,62 @@
     },
     {
       "Scenario": "3. Static + LPT (Homogeneous)",
-      "Makespan (s)": 129.02,
-      "Speedup": 1.22,
-      "Runtime Reduction (%)": 18.24,
+      "Makespan (s)": 128.487,
+      "Speedup": 1.23,
+      "Runtime Reduction (%)": 18.58,
       "Straggler Latency (s)": 7.675,
       "Straggler Reduction (%)": 84.78,
-      "Cluster Utilization (%)": 94.68,
+      "Cluster Utilization (%)": 95.07,
       "Jain's Fairness": 0.9994,
       "Load Imbalance (LIF)": 1.0385,
       "Idle Waste (s)": 18.82,
       "Duration CV": 1.2846,
-      "Overhead (ms)": 2156.87,
+      "Overhead (ms)": 1624.02,
       "Total Partitions": 50
     },
     {
       "Scenario": "4. Static + HLPT (ANODE-only)",
-      "Makespan (s)": 129.975,
-      "Speedup": 1.21,
-      "Runtime Reduction (%)": 17.64,
+      "Makespan (s)": 129.442,
+      "Speedup": 1.22,
+      "Runtime Reduction (%)": 17.98,
       "Straggler Latency (s)": 15.235,
       "Straggler Reduction (%)": 69.78,
-      "Cluster Utilization (%)": 91.81,
+      "Cluster Utilization (%)": 92.18,
       "Jain's Fairness": 0.9973,
       "Load Imbalance (LIF)": 1.0712,
       "Idle Waste (s)": 33.97,
       "Duration CV": 1.2199,
-      "Overhead (ms)": 2156.95,
+      "Overhead (ms)": 1624.03,
       "Total Partitions": 50
     },
     {
       "Scenario": "5. Adaptive + FIFO (LPA-only)",
-      "Makespan (s)": 128.625,
+      "Makespan (s)": 128.091,
       "Speedup": 1.23,
-      "Runtime Reduction (%)": 18.49,
+      "Runtime Reduction (%)": 18.83,
       "Straggler Latency (s)": 6.915,
       "Straggler Reduction (%)": 86.28,
-      "Cluster Utilization (%)": 95.86,
+      "Cluster Utilization (%)": 96.25,
       "Jain's Fairness": 0.9995,
       "Load Imbalance (LIF)": 1.0257,
       "Idle Waste (s)": 12.681,
       "Duration CV": 0.6922,
-      "Overhead (ms)": 2160.86,
+      "Overhead (ms)": 1627.15,
       "Total Partitions": 89
     },
     {
       "Scenario": "6. Proposed (Adaptive + HLPT)",
-      "Makespan (s)": 126.171,
-      "Speedup": 1.25,
-      "Runtime Reduction (%)": 20.05,
+      "Makespan (s)": 125.637,
+      "Speedup": 1.26,
+      "Runtime Reduction (%)": 20.39,
       "Straggler Latency (s)": 2.281,
       "Straggler Reduction (%)": 95.47,
-      "Cluster Utilization (%)": 97.26,
+      "Cluster Utilization (%)": 97.67,
       "Jain's Fairness": 0.9999,
       "Load Imbalance (LIF)": 1.0106,
       "Idle Waste (s)": 5.204,
       "Duration CV": 0.7502,
-      "Overhead (ms)": 2161.39,
+      "Overhead (ms)": 1627.65,
       "Total Partitions": 89
     }
   ],
@@ -406,8 +455,8 @@
     },
     {
       "scenario": "3. Static + LPT (Homogeneous)",
-      "makespan_ms": 129020.04,
-      "makespan_sec": 129.02,
+      "makespan_ms": 128487.19,
+      "makespan_sec": 128.487,
       "compute_makespan_sec": 126.863,
       "straggler_duration_ms": 7675.27,
       "straggler_ratio": 21.13,
@@ -416,9 +465,9 @@
       "total_idle_waste_sec": 18.82,
       "duration_std_ms": 12553.56,
       "duration_cv": 1.2846,
-      "cluster_utilization_pct": 94.68,
-      "overhead_ms": 2156.87,
-      "overhead_pct": 1.672,
+      "cluster_utilization_pct": 95.07,
+      "overhead_ms": 1624.02,
+      "overhead_pct": 1.264,
       "total_tasks": 50,
       "worker_loads": {
         "worker_node_1": 119187.9,
@@ -437,8 +486,8 @@
     },
     {
       "scenario": "4. Static + HLPT (ANODE-only)",
-      "makespan_ms": 129974.76,
-      "makespan_sec": 129.975,
+      "makespan_ms": 129441.84,
+      "makespan_sec": 129.442,
       "compute_makespan_sec": 127.818,
       "straggler_duration_ms": 15235.29,
       "straggler_ratio": 17.47,
@@ -447,9 +496,9 @@
       "total_idle_waste_sec": 33.97,
       "duration_std_ms": 11645.31,
       "duration_cv": 1.2199,
-      "cluster_utilization_pct": 91.81,
-      "overhead_ms": 2156.95,
-      "overhead_pct": 1.66,
+      "cluster_utilization_pct": 92.18,
+      "overhead_ms": 1624.03,
+      "overhead_pct": 1.255,
       "total_tasks": 50,
       "worker_loads": {
         "worker_node_1": 127817.81,
@@ -468,8 +517,8 @@
     },
     {
       "scenario": "5. Adaptive + FIFO (LPA-only)",
-      "makespan_ms": 128624.66,
-      "makespan_sec": 128.625,
+      "makespan_ms": 128090.95,
+      "makespan_sec": 128.091,
       "compute_makespan_sec": 126.464,
       "straggler_duration_ms": 6915.32,
       "straggler_ratio": 4.75,
@@ -478,9 +527,9 @@
       "total_idle_waste_sec": 12.681,
       "duration_std_ms": 3835.73,
       "duration_cv": 0.6922,
-      "cluster_utilization_pct": 95.86,
-      "overhead_ms": 2160.86,
-      "overhead_pct": 1.68,
+      "cluster_utilization_pct": 96.25,
+      "overhead_ms": 1627.15,
+      "overhead_pct": 1.27,
       "total_tasks": 89,
       "worker_loads": {
         "worker_node_1": 119548.48,
@@ -499,8 +548,8 @@
     },
     {
       "scenario": "6. Proposed (Adaptive + HLPT)",
-      "makespan_ms": 126171.14,
-      "makespan_sec": 126.171,
+      "makespan_ms": 125637.4,
+      "makespan_sec": 125.637,
       "compute_makespan_sec": 124.01,
       "straggler_duration_ms": 2281.35,
       "straggler_ratio": 5.1,
@@ -509,9 +558,9 @@
       "total_idle_waste_sec": 5.204,
       "duration_std_ms": 4137.14,
       "duration_cv": 0.7502,
-      "cluster_utilization_pct": 97.26,
-      "overhead_ms": 2161.39,
-      "overhead_pct": 1.713,
+      "cluster_utilization_pct": 97.67,
+      "overhead_ms": 1627.65,
+      "overhead_pct": 1.296,
       "total_tasks": 89,
       "worker_loads": {
         "worker_node_1": 123138.73,
@@ -5100,7 +5149,7 @@
       "R2": 0.9848,
       "CV_RMSE": 224.5435,
       "CV_R2": 0.9932,
-      "Inference_ms": 2.134
+      "Inference_ms": 1.623
     },
     "feature_importances": {
       "sampled_read_count": 0.3301,
@@ -5122,7 +5171,7 @@
         "RMSE_ms": 347.6201,
         "CV_RMSE_ms": 224.5435,
         "MAPE_pct": 4.84,
-        "Inference_ms": 2.134
+        "Inference_ms": 1.623
       },
       {
         "Model": "Random Forest Regressor",
@@ -5133,7 +5182,7 @@
         "RMSE_ms": 427.5389,
         "CV_RMSE_ms": 246.9268,
         "MAPE_pct": 6.62,
-        "Inference_ms": 40.082
+        "Inference_ms": 27.226
       },
       {
         "Model": "HistGradientBoosting (CatBoost-style)",
@@ -5144,13 +5193,13 @@
         "RMSE_ms": 1628.3292,
         "CV_RMSE_ms": 1609.4283,
         "MAPE_pct": 57.26,
-        "Inference_ms": 4.575
+        "Inference_ms": 1.843
       }
     ],
     "sampling_sensitivity": [
       {
         "sampling_pct": 1,
-        "extraction_time_ms": 1287.94,
+        "extraction_time_ms": 1267.05,
         "R2": 0.98,
         "CV_R2": 0.9896,
         "MAE_ms": 279.9747,
@@ -5159,7 +5208,7 @@
       },
       {
         "sampling_pct": 2,
-        "extraction_time_ms": 1415.75,
+        "extraction_time_ms": 1430.31,
         "R2": 0.9832,
         "CV_R2": 0.9882,
         "MAE_ms": 234.9095,
@@ -5168,7 +5217,7 @@
       },
       {
         "sampling_pct": 5,
-        "extraction_time_ms": 3586.56,
+        "extraction_time_ms": 1651.43,
         "R2": 0.977,
         "CV_R2": 0.9913,
         "MAE_ms": 292.2836,
@@ -5177,7 +5226,7 @@
       },
       {
         "sampling_pct": 10,
-        "extraction_time_ms": 2639.14,
+        "extraction_time_ms": 2030.8,
         "R2": 0.9783,
         "CV_R2": 0.9884,
         "MAE_ms": 260.7958,

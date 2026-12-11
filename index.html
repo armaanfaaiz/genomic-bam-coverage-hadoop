@@ -512,6 +512,7 @@
           <span id="crypto-sha-badge" class="px-3 py-1 rounded-lg bg-slate-950 border border-emerald-500/40 font-mono text-[11px] text-emerald-300">SHA-256 Verified</span>
         </div>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono" id="storage-stats-grid"></div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono pt-1" id="samaddar-parallel-grid"></div>
       </div>
 
       <!-- Top 10-kb Window Hotspot Analytics -->
@@ -854,6 +855,25 @@
           <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800"><div class="text-slate-500 text-[10px]">Parquet + Snappy</div><div class="text-base font-bold text-emerald-400">${st.parquet_snappy_mb} MB</div><div class="text-[10px] text-emerald-300">${st.parquet_vs_raw_ratio}× vs Raw (${st.rle_parquet_vs_perbase_ratio}× vs dense)</div></div>
           <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800"><div class="text-slate-500 text-[10px]">Exact Invariants</div><div class="text-base font-bold text-emerald-400">${cv.exact_concordance_pct || 100}% Match</div><div class="text-[10px] text-slate-400">0 / ${Number(cv.total_bases_checked || 5000000).toLocaleString()} mismatches</div></div>
         `;
+      }
+
+      const spGrid = document.getElementById("samaddar-parallel-grid");
+      const s18 = DATA.samaddar_18col_profile || {};
+      const pmr = DATA.parallel_mr_ab || {};
+      if (spGrid) {
+        const sHtml = s18.covered_bases ? `
+          <div class="p-4 rounded-xl bg-slate-950 border border-cyan-500/30 space-y-1">
+            <div class="text-[10px] text-cyan-400 font-bold uppercase">18-Column Samaddar BaseProfiler (Alg 3)</div>
+            <div class="text-sm font-bold text-white">${Number(s18.covered_bases).toLocaleString()} Bases × 18 Columns — <span class="text-emerald-400">${s18.invariants_pct}% Invariants Valid</span></div>
+            <div class="text-[11px] text-slate-400">Mean Depth: <b class="text-slate-200">${s18.mean_base_cov}×</b> | Q30 Share: <b class="text-emerald-300">${s18.q30_share_pct}%</b> | Mean GC: <b class="text-cyan-300">${s18.mean_gc_pct}%</b> | Parquet Compression: <b class="text-emerald-400">${s18.compression_ratio || 'N/A'}×</b></div>
+          </div>` : '';
+        const pHtml = pmr.static_mr ? `
+          <div class="p-4 rounded-xl bg-slate-950 border border-emerald-500/30 space-y-1">
+            <div class="text-[10px] text-emerald-400 font-bold uppercase">Real Multi-Process OS MapReduce A/B (${pmr.workers_count} Workers)</div>
+            <div class="text-sm font-bold text-white">Static ${pmr.static_mr.wall_total_s}s → Adaptive <span class="text-emerald-400">${pmr.adaptive_mr.wall_total_s}s</span> (${pmr.real_mr_speedup_x}× Real Speedup)</div>
+            <div class="text-[11px] text-slate-400">Worker Straggler Drop: <b class="text-cyan-300">${pmr.real_mr_straggler_drop_pct}%</b> (${pmr.static_mr.worker_straggler_ms}ms → ${pmr.adaptive_mr.worker_straggler_ms}ms) | MR SHA-256 Identical: <b class="text-emerald-400">${pmr.mr_sha256_bit_identical}</b></div>
+          </div>` : '';
+        spGrid.innerHTML = sHtml + pHtml;
       }
 
       const wBody = document.getElementById("windows-10kb-tbody");

@@ -28,6 +28,8 @@ from ..step3_heterogeneity_scheduling.hlpt_scheduler import HLPTScheduler
 from ..step4_mapreduce_coverage.exact_coverage_engine import ExactCoverageEngine
 from ..step4_mapreduce_coverage.distributed_simulator import HeterogeneousClusterSimulator
 from ..step4_mapreduce_coverage.parquet_exporter import export_coverage_repository
+from ..step4_mapreduce_coverage.samaddar_profiler import SamaddarBaseProfiler
+from ..step4_mapreduce_coverage.local_mr_executor import run_parallel_mapreduce_ab
 from .metrics_calculator import MetricsCalculator
 from .visualizer import ResearchVisualizer
 
@@ -78,6 +80,7 @@ class BenchmarkRunner:
                         "mapq": int(parts[4]),
                         "cigar": parts[5],
                         "seq": parts[9],
+                        "qual": parts[10],
                         "flag": int(parts[1])
                     })
         print(f"[+] Loaded {len(reads_data):,} alignments.")
@@ -247,6 +250,41 @@ class BenchmarkRunner:
             f"{storage_repo['rle_parquet_vs_perbase_ratio']}x vs Per-Base TSV)"
         )
 
+        # 7C. 18-Column Samaddar BaseProfiler + Algorithm 3 Conservation Verification
+        df_18, samaddar_stats = SamaddarBaseProfiler.profile_interval_18col(
+            reads=reads_data,
+            chrom=self.chrom,
+            sample_id="NA12878_SIM",
+            interval_start=0,
+            interval_end=self.region_len,
+            exclude_flags=3844,
+            min_mapq=10
+        )
+        samaddar_pq_stats = SamaddarBaseProfiler.export_18col_parquet(df_18.head(250000), out_dir=out_dir) if len(df_18) > 0 else {}
+        samaddar_summary = {**samaddar_stats, **samaddar_pq_stats}
+        print(
+            f"  [Samaddar 18-Col Profiler] {samaddar_stats['covered_bases']:,} covered bases | "
+            f"Invariants Valid: {samaddar_stats['invariants_pct']}% | "
+            f"Q30 Share: {samaddar_stats['q30_share_pct']}% | "
+            f"Mean GC: {samaddar_stats['mean_gc_pct']}%"
+        )
+
+        # 7D. Real Multi-Process Parallel MapReduce A/B Verification (OS Worker Processes)
+        parallel_mr_ab = run_parallel_mapreduce_ab(
+            reads_data=reads_data,
+            static_tasks=tasks_static,
+            adaptive_tasks=tasks_adaptive,
+            chrom=self.chrom,
+            num_workers=4
+        )
+        print(
+            f"  [Real Parallel MR A/B] Static: {parallel_mr_ab['static_mr']['wall_total_s']}s "
+            f"(straggler {parallel_mr_ab['static_mr']['worker_straggler_ms']}ms) -> "
+            f"Adaptive: {parallel_mr_ab['adaptive_mr']['wall_total_s']}s "
+            f"(straggler {parallel_mr_ab['adaptive_mr']['worker_straggler_ms']}ms) | "
+            f"Speedup: {parallel_mr_ab['real_mr_speedup_x']}x | SHA-256 Match: {parallel_mr_ab['mr_sha256_bit_identical']}"
+        )
+
         # 8. Generate Research Visualizations
         print("\n[*] Generating Publication Figures...")
         self.visualizer.plot_makespan_and_speedup(df_comparison)
@@ -285,6 +323,8 @@ class BenchmarkRunner:
             crypto_verification=crypto_verification,
             storage_repo=storage_repo,
             df_windows_10kb=df_windows_10kb,
+            samaddar_summary=samaddar_summary,
+            parallel_mr_ab=parallel_mr_ab,
             total_reads=len(reads_data),
             seq_time_s=seq_time,
             out_dir=out_dir
@@ -319,6 +359,8 @@ class BenchmarkRunner:
                                  crypto_verification: Dict,
                                  storage_repo: Dict,
                                  df_windows_10kb: pd.DataFrame,
+                                 samaddar_summary: Dict,
+                                 parallel_mr_ab: Dict,
                                  total_reads: int,
                                  seq_time_s: float,
                                  out_dir: str) -> Dict:
@@ -435,6 +477,8 @@ class BenchmarkRunner:
             },
             "cryptographic_verification": crypto_verification,
             "storage_repository": storage_repo,
+            "samaddar_18col_profile": samaddar_summary,
+            "parallel_mr_ab": parallel_mr_ab,
             "window_analytics_top10kb": top_hotspots_10kb,
             "ablation_table": df_comparison.to_dict(orient="records"),
             "scenario_details": benchmark_metrics_list,
@@ -518,18 +562,30 @@ class BenchmarkRunner:
 
         st = payload.get("storage_repository", {})
         cv = payload.get("cryptographic_verification", {})
+        s18 = payload.get("samaddar_18col_profile", {})
+        pmr = payload.get("parallel_mr_ab", {})
         if st and cv:
             sha_short = str(cv.get("adaptive_bedgraph_sha256", ""))[:16]
             lines.extend([
                 "\\begin{table}[t]",
                 "\\centering",
-                "\\caption{Cryptographic Concordance and Columnar Storage Repository Efficiency}",
+                "\\caption{Cryptographic Concordance, 18-Column Samaddar Conservation, Parallel MR, and Snappy Parquet Efficiency}",
                 "\\label{tab:storage_verification}",
                 "\\begin{tabular}{llr}",
                 "\\toprule",
-                "\\textbf{Artifact / Metric} & \\textbf{Verification / Format} & \\textbf{Value / Size} \\\\",
+                "\\textbf{Artifact / Verification Metric} & \\textbf{Scope / Format} & \\textbf{Measured Value} \\\\",
                 "\\midrule",
                 f"Static vs. Adaptive SHA-256 & Bit-Identical ({sha_short}...) & {cv.get('exact_concordance_pct', 100.0):.1f}\\% \\\\",
+            ])
+            if s18:
+                lines.append(
+                    f"Samaddar Alg 3 Invariants & {s18.get('covered_bases', 0):,} Bases $\\times$ 18 Cols & {s18.get('invariants_pct', 100.0):.2f}\\% Valid \\\\"
+                )
+            if pmr:
+                lines.append(
+                    f"Real OS Parallel MapReduce & Static {pmr.get('static_mr', {}).get('wall_total_s', 0):.2f}s $\\rightarrow$ Adaptive {pmr.get('adaptive_mr', {}).get('wall_total_s', 0):.2f}s & {pmr.get('real_mr_speedup_x', 1.0):.2f}$\\times$ ({pmr.get('real_mr_straggler_drop_pct', 0):.1f}\\% drop) \\\\"
+                )
+            lines.extend([
                 f"Raw BedGraph Intervals & Plaintext RLE ({st.get('bedgraph_intervals', 0):,} rows) & {st.get('raw_bedgraph_mb', 0):.3f} MB \\\\",
                 f"Compressed BedGraph & GZIP Archive ({st.get('gzip_vs_raw_ratio', 0):.2f}$\\times$) & {st.get('gzip_bedgraph_mb', 0):.3f} MB \\\\",
                 f"\\textbf{{Columnar Parquet}} & \\textbf{{Snappy ({st.get('parquet_vs_raw_ratio', 0):.2f}$\\times$ / {st.get('rle_parquet_vs_perbase_ratio', 0):.1f}$\\times$ vs. dense)}} & \\textbf{{{st.get('parquet_snappy_mb', 0):.3f} MB}} \\\\",
