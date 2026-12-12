@@ -599,19 +599,23 @@
         </div>
       </div>
 
-      <!-- Local Docker Hadoop Deployment -->
+      <!-- Local Docker Hadoop Deployment & Live YARN Verification -->
       <div class="glass-card rounded-2xl p-6 space-y-4">
-        <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Local Heterogeneous Docker Hadoop 3.3.6 Cluster</h3>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Verified Heterogeneous Docker Hadoop 3.2.1 YARN Cluster</h3>
+          <span id="docker-yarn-badge" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 font-mono text-[11px] text-emerald-300">YARN SUCCEEDED · SHA-256 Bit-Identical</span>
+        </div>
+        <div id="docker-yarn-stats" class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono"></div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-mono">
           <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-            <div class="text-slate-400 font-sans font-semibold">1. Start Heterogeneous Cluster</div>
+            <div class="text-slate-400 font-sans font-semibold">1. Start Heterogeneous Cluster (4/3/2/1 vCores)</div>
             <div class="text-emerald-400 break-all">cd docker_hadoop; .\start_cluster.ps1</div>
             <button onclick="copyCmd('cd docker_hadoop; .\\start_cluster.ps1')" class="text-[10px] text-blue-400 hover:underline">Copy command</button>
           </div>
           <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-            <div class="text-slate-400 font-sans font-semibold">2. Run Exact Coverage MapReduce</div>
-            <div class="text-emerald-400 break-all">.\run_hadoop_job.ps1 -InputSam ..\data\synthetic_alignments.sam</div>
-            <button onclick="copyCmd('.\\run_hadoop_job.ps1 -InputSam ..\\data\\synthetic_alignments.sam')" class="text-[10px] text-blue-400 hover:underline">Copy command</button>
+            <div class="text-slate-400 font-sans font-semibold">2. Run Java MapReduce A/B Benchmark on YARN</div>
+            <div class="text-emerald-400 break-all">.\run_ab_hadoop_benchmark.ps1</div>
+            <button onclick="copyCmd('.\\run_ab_hadoop_benchmark.ps1')" class="text-[10px] text-blue-400 hover:underline">Copy command</button>
           </div>
           <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
             <div class="text-slate-400 font-sans font-semibold">3. Run Full Verification Pipeline</div>
@@ -917,6 +921,22 @@
           <td class="py-2.5 px-3 text-right text-xs font-sans text-blue-300">${r.status}</td>
         </tr>
       `).join("");
+
+      const dy = DATA.docker_yarn_verified || {};
+      const dyGrid = document.getElementById("docker-yarn-stats");
+      if (dyGrid && dy.yarn_distributed_applications) {
+        const ya = dy.yarn_distributed_applications;
+        const jv = dy.jvm_local_mr_ab || {};
+        const hv = dy.hdfs_verification || {};
+        const staticShuffleMB = (ya.static_shuffle_bytes / (1024 * 1024)).toFixed(1);
+        const adaptShuffleMB = (ya.adaptive_shuffle_bytes / (1024 * 1024)).toFixed(1);
+        dyGrid.innerHTML = `
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800"><div class="text-slate-500 text-[10px]">Uneven YARN Workers</div><div class="text-sm font-bold text-white">4 Nodes (4/3/2/1 vCores)</div><div class="text-[10px] text-slate-400">3584 / 2560 / 1792 / 896 MB RAM</div></div>
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800"><div class="text-slate-500 text-[10px]">YARN Network Shuffle Drop</div><div class="text-sm font-bold text-emerald-400">−${ya.shuffle_reduction_pct}%</div><div class="text-[10px] text-slate-400">${staticShuffleMB} MB → ${adaptShuffleMB} MB</div></div>
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800"><div class="text-slate-500 text-[10px]">Native Java MR (JVM A/B)</div><div class="text-sm font-bold text-cyan-400">${jv.speedup_x}× Speedup</div><div class="text-[10px] text-slate-400">${jv.static_wall_s}s → ${jv.adaptive_wall_s}s</div></div>
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800"><div class="text-slate-500 text-[10px]">HDFS YARN SHA-256 Match</div><div class="text-sm font-bold text-emerald-400">${Number(hv.bedgraph_output_rows || 0).toLocaleString()} rows</div><div class="text-[10px] text-slate-400">${String(hv.adaptive_sha256 || '').slice(0, 14)}... (Bit-Identical)</div></div>
+        `;
+      }
 
       // Populate Publication Figures Gallery
       document.getElementById("figures-gallery").innerHTML = FIGURES.map(f => `

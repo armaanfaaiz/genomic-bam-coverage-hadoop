@@ -1,0 +1,39 @@
+{
+  "cluster": "Apache Hadoop 3.2.1 on Docker Desktop (WSL2, D:\\Docker)",
+  "hdfs_capacity_gb": 1006.85,
+  "worker_nodes": [
+    { "host": "worker-1", "vcores": 4, "memory_mb": 3584, "cpu_quota": 2.0 },
+    { "host": "worker-2", "vcores": 3, "memory_mb": 2560, "cpu_quota": 1.5 },
+    { "host": "worker-3", "vcores": 2, "memory_mb": 1792, "cpu_quota": 1.0 },
+    { "host": "worker-4", "vcores": 1, "memory_mb": 896,  "cpu_quota": 0.5 }
+  ],
+  "yarn_distributed_applications": {
+    "static_app_id": "application_1797020613321_0001",
+    "static_status": "SUCCEEDED",
+    "static_elapsed_ms": 81563,
+    "static_map_tasks": 8,
+    "static_shuffle_bytes": 337809284,
+    "adaptive_app_id": "application_1797020613321_0002",
+    "adaptive_status": "SUCCEEDED",
+    "adaptive_elapsed_ms": 131096,
+    "adaptive_map_tasks": 10,
+    "adaptive_combine_input_records": 12064616,
+    "adaptive_combine_output_records": 2969452,
+    "adaptive_shuffle_bytes": 83144692,
+    "shuffle_reduction_pct": 75.39
+  },
+  "jvm_local_mr_ab": {
+    "static_wall_s": 64.38,
+    "adaptive_wall_s": 53.48,
+    "speedup_x": 1.204,
+    "shuffle_reduction_pct": 75.39
+  },
+  "hdfs_verification": {
+    "input_sam_mb": 749.91,
+    "alignments_processed": 2240000,
+    "bedgraph_output_rows": 2966452,
+    "static_sha256": "a5473750cbc42cbfc56a8557d03bf74dce6b21c866b7aa6820eb0f2f7fb58031",
+    "adaptive_sha256": "a5473750cbc42cbfc56a8557d03bf74dce6b21c866b7aa6820eb0f2f7fb58031",
+    "bit_identical": true
+  }
+}

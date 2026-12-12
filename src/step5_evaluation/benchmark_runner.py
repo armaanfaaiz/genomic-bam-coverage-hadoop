@@ -427,6 +427,12 @@ class BenchmarkRunner:
         real_bam_path = os.path.join(out_dir, "real_world_bam_evaluation.csv")
         real_bam = pd.read_csv(real_bam_path).to_dict(orient="records") if os.path.exists(real_bam_path) else []
 
+        docker_yarn_path = os.path.join(out_dir, "docker_yarn_verified.json")
+        docker_yarn = {}
+        if os.path.exists(docker_yarn_path):
+            with open(docker_yarn_path, "r", encoding="utf-8") as dyf:
+                docker_yarn = json.load(dyf)
+
         # Parity points
         parity_points = []
         if "execution_time_ms" in df_pred_plot.columns and "predicted_workload_ms" in df_pred_plot.columns:
@@ -494,7 +500,8 @@ class BenchmarkRunner:
             },
             "coverage_track": coverage_track,
             "real_world_bam": real_bam,
-            "multiscale_scaling": multiscale
+            "multiscale_scaling": multiscale,
+            "docker_yarn_verified": docker_yarn
         }
 
     @staticmethod

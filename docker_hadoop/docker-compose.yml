@@ -3,14 +3,13 @@
 # Final Year Project: Exact Genomic BAM Coverage on Heterogeneous Hadoop
 # ==============================================================================
 
-version: "3.8"
-
 networks:
   hadoop-net:
     driver: bridge
 
 volumes:
   hadoop_namenode:
+  hadoop_datanode_hdfs:
   hadoop_datanode1:
   hadoop_datanode2:
   hadoop_datanode3:
@@ -18,7 +17,7 @@ volumes:
 
 services:
   # ----------------------------------------------------------------------------
-  # Master Node: HDFS NameNode & YARN ResourceManager
+  # Master Node: HDFS NameNode & DataNode
   # ----------------------------------------------------------------------------
   namenode:
     image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
@@ -31,9 +30,27 @@ services:
     environment:
       - CLUSTER_NAME=genomics-cluster
       - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+      - HDFS_CONF_dfs_replication=1
     volumes:
       - hadoop_namenode:/hadoop/dfs/name
       - D:/Genomic_BAM_Coverage_Hadoop:/workspace
+    networks:
+      - hadoop-net
+
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: hadoop-datanode
+    hostname: datanode
+    restart: always
+    environment:
+      - SERVICE_PRECONDITION=namenode:9870
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+      - HDFS_CONF_dfs_replication=1
+    volumes:
+      - hadoop_datanode_hdfs:/hadoop/dfs/data
+      - D:/Genomic_BAM_Coverage_Hadoop:/workspace
+    depends_on:
+      - namenode
     networks:
       - hadoop-net
 
@@ -48,6 +65,15 @@ services:
       - SERVICE_PRECONDITION=namenode:9000 namenode:9870
       - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
       - YARN_CONF_yarn_resourcemanager_hostname=resourcemanager
+      - YARN_CONF_yarn_scheduler_minimum___allocation___mb=256
+      - YARN_CONF_yarn_scheduler_maximum___allocation___mb=4096
+      - YARN_CONF_yarn_log___aggregation___enable=true
+      - MAPRED_CONF_mapreduce_framework_name=yarn
+      - MAPRED_CONF_yarn_app_mapreduce_am_env=HADOOP_MAPRED_HOME=/opt/hadoop-3.2.1
+      - MAPRED_CONF_mapreduce_map_env=HADOOP_MAPRED_HOME=/opt/hadoop-3.2.1
+      - MAPRED_CONF_mapreduce_reduce_env=HADOOP_MAPRED_HOME=/opt/hadoop-3.2.1
+      - MAPRED_CONF_mapreduce_jobhistory_address=historyserver:10020
+      - MAPRED_CONF_mapreduce_jobhistory_webapp_address=historyserver:19888
     volumes:
       - D:/Genomic_BAM_Coverage_Hadoop:/workspace
     depends_on:
@@ -66,6 +92,9 @@ services:
       - SERVICE_PRECONDITION=namenode:9000 resourcemanager:8088
       - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
       - YARN_CONF_yarn_resourcemanager_hostname=resourcemanager
+      - MAPRED_CONF_mapreduce_framework_name=yarn
+      - MAPRED_CONF_mapreduce_jobhistory_address=historyserver:10020
+      - MAPRED_CONF_mapreduce_jobhistory_webapp_address=historyserver:19888
     depends_on:
       - namenode
       - resourcemanager
@@ -73,7 +102,7 @@ services:
       - hadoop-net
 
   # ----------------------------------------------------------------------------
-  # Worker 1: High Capacity Node (1.8x Relative Capacity)
+  # Worker 1: High Capacity Node (1.8x Relative Capacity - 4 vCores / 3584 MB)
   # ----------------------------------------------------------------------------
   worker-1:
     image: bde2020/hadoop-nodemanager:2.0.0-hadoop3.2.1-java8
@@ -86,8 +115,12 @@ services:
       - SERVICE_PRECONDITION=namenode:9000 resourcemanager:8088
       - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
       - YARN_CONF_yarn_resourcemanager_hostname=resourcemanager
-      - YARN_CONF_yarn_nodemanager_resource_cpu__vcores=4
-      - YARN_CONF_yarn_nodemanager_resource_memory__mb=3584
+      - YARN_CONF_yarn_nodemanager_resource_cpu___vcores=4
+      - YARN_CONF_yarn_nodemanager_resource_memory___mb=3584
+      - YARN_CONF_yarn_nodemanager_vmem___check___enabled=false
+      - YARN_CONF_yarn_nodemanager_aux___services=mapreduce_shuffle
+      - YARN_CONF_yarn_nodemanager_aux___services_mapreduce__shuffle_class=org.apache.hadoop.mapred.ShuffleHandler
+      - MAPRED_CONF_mapreduce_framework_name=yarn
     volumes:
       - hadoop_datanode1:/hadoop/dfs/data
       - D:/Genomic_BAM_Coverage_Hadoop:/workspace
@@ -98,7 +131,7 @@ services:
       - hadoop-net
 
   # ----------------------------------------------------------------------------
-  # Worker 2: Standard Capacity Node (1.2x Relative Capacity)
+  # Worker 2: Standard Capacity Node (1.2x Relative Capacity - 3 vCores / 2560 MB)
   # ----------------------------------------------------------------------------
   worker-2:
     image: bde2020/hadoop-nodemanager:2.0.0-hadoop3.2.1-java8
@@ -111,8 +144,12 @@ services:
       - SERVICE_PRECONDITION=namenode:9000 resourcemanager:8088
       - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
       - YARN_CONF_yarn_resourcemanager_hostname=resourcemanager
-      - YARN_CONF_yarn_nodemanager_resource_cpu__vcores=3
-      - YARN_CONF_yarn_nodemanager_resource_memory__mb=2560
+      - YARN_CONF_yarn_nodemanager_resource_cpu___vcores=3
+      - YARN_CONF_yarn_nodemanager_resource_memory___mb=2560
+      - YARN_CONF_yarn_nodemanager_vmem___check___enabled=false
+      - YARN_CONF_yarn_nodemanager_aux___services=mapreduce_shuffle
+      - YARN_CONF_yarn_nodemanager_aux___services_mapreduce__shuffle_class=org.apache.hadoop.mapred.ShuffleHandler
+      - MAPRED_CONF_mapreduce_framework_name=yarn
     volumes:
       - hadoop_datanode2:/hadoop/dfs/data
       - D:/Genomic_BAM_Coverage_Hadoop:/workspace
@@ -123,7 +160,7 @@ services:
       - hadoop-net
 
   # ----------------------------------------------------------------------------
-  # Worker 3: Baseline Capacity Node (1.0x Relative Capacity)
+  # Worker 3: Baseline Capacity Node (1.0x Relative Capacity - 2 vCores / 1792 MB)
   # ----------------------------------------------------------------------------
   worker-3:
     image: bde2020/hadoop-nodemanager:2.0.0-hadoop3.2.1-java8
@@ -136,8 +173,12 @@ services:
       - SERVICE_PRECONDITION=namenode:9000 resourcemanager:8088
       - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
       - YARN_CONF_yarn_resourcemanager_hostname=resourcemanager
-      - YARN_CONF_yarn_nodemanager_resource_cpu__vcores=2
-      - YARN_CONF_yarn_nodemanager_resource_memory__mb=1792
+      - YARN_CONF_yarn_nodemanager_resource_cpu___vcores=2
+      - YARN_CONF_yarn_nodemanager_resource_memory___mb=1792
+      - YARN_CONF_yarn_nodemanager_vmem___check___enabled=false
+      - YARN_CONF_yarn_nodemanager_aux___services=mapreduce_shuffle
+      - YARN_CONF_yarn_nodemanager_aux___services_mapreduce__shuffle_class=org.apache.hadoop.mapred.ShuffleHandler
+      - MAPRED_CONF_mapreduce_framework_name=yarn
     volumes:
       - hadoop_datanode3:/hadoop/dfs/data
       - D:/Genomic_BAM_Coverage_Hadoop:/workspace
@@ -148,7 +189,7 @@ services:
       - hadoop-net
 
   # ----------------------------------------------------------------------------
-  # Worker 4: Slow / Straggler Node (0.6x Relative Capacity)
+  # Worker 4: Slow / Straggler Node (0.6x Relative Capacity - 1 vCore / 896 MB)
   # ----------------------------------------------------------------------------
   worker-4:
     image: bde2020/hadoop-nodemanager:2.0.0-hadoop3.2.1-java8
@@ -161,8 +202,12 @@ services:
       - SERVICE_PRECONDITION=namenode:9000 resourcemanager:8088
       - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
       - YARN_CONF_yarn_resourcemanager_hostname=resourcemanager
-      - YARN_CONF_yarn_nodemanager_resource_cpu__vcores=1
-      - YARN_CONF_yarn_nodemanager_resource_memory__mb=896
+      - YARN_CONF_yarn_nodemanager_resource_cpu___vcores=1
+      - YARN_CONF_yarn_nodemanager_resource_memory___mb=896
+      - YARN_CONF_yarn_nodemanager_vmem___check___enabled=false
+      - YARN_CONF_yarn_nodemanager_aux___services=mapreduce_shuffle
+      - YARN_CONF_yarn_nodemanager_aux___services_mapreduce__shuffle_class=org.apache.hadoop.mapred.ShuffleHandler
+      - MAPRED_CONF_mapreduce_framework_name=yarn
     volumes:
       - hadoop_datanode4:/hadoop/dfs/data
       - D:/Genomic_BAM_Coverage_Hadoop:/workspace
